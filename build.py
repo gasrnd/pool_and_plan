@@ -17,5 +17,9 @@ out = ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
        '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="Pool &amp; Plan">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n'
        '<style>' + reset + '</style>\n' + head.strip() + '\n<script src="todoist-mapping.js"></script>\n</head>\n<body>'
        + body.rstrip() + '\n</body>\n</html>\n')
+import datetime
+ver = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
+out = out.replace('__PPVER__', ver)
+open(os.path.join(here, 'version.txt'), 'w', encoding='utf-8').write(ver + '\n')
 open(os.path.join(here, 'index.html'), 'w', encoding='utf-8').write(out)
 print('index.html', len(out), 'bytes')

@@ -366,6 +366,8 @@ button.when svg{width:14px;height:14px;flex:0 0 auto}
 .remat input{flex:1 1 auto;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 #rem-sel,#lbl-sel{width:auto;flex:1 1 9em}
 dialog::backdrop{background:rgba(10,14,20,.45)}
+#app-menu .ver{font-size:11px;color:var(--mute);padding:6px 10px 2px;border-top:1px solid var(--line);margin-top:4px}
+#app-menu .ver button{margin-top:4px}
 #dform{display:flex;flex-direction:column;gap:10px;padding:18px}
 #dform h2{font-family:var(--f-display);font-size:18px;margin:0;text-wrap:balance}
 #dform h3{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);margin:6px 0 0}
@@ -428,7 +430,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
 <body>
 
 <header class="top">
-  <details class="menu brandmenu" id="app-menu"><summary class="brand" id="app-menu-btn" aria-label="Pool &amp; Plan menu">Pool <span>&amp;</span> Plan <i aria-hidden="true">▾</i></summary><div class="pop"><button type="button" data-act="tdAccounts" id="m-accounts">Accounts</button><button type="button" data-act="openCompleted" id="m-done">Completed</button><button type="button" data-act="openImport" id="m-import">Import calendar</button><button type="button" data-act="pomoOpen" id="m-pomo">Pomodoros</button><button type="button" data-act="openNotify" id="m-notify">Notifications</button></div></details>
+  <details class="menu brandmenu" id="app-menu"><summary class="brand" id="app-menu-btn" aria-label="Pool &amp; Plan menu">Pool <span>&amp;</span> Plan <i aria-hidden="true">▾</i></summary><div class="pop"><button type="button" data-act="tdAccounts" id="m-accounts">Accounts</button><button type="button" data-act="openCompleted" id="m-done">Completed</button><button type="button" data-act="openImport" id="m-import">Import calendar</button><button type="button" data-act="pomoOpen" id="m-pomo">Pomodoros</button><button type="button" data-act="openNotify" id="m-notify">Notifications</button><div class="ver" id="m-ver"></div></div></details>
   <div class="tabs">
     <button class="tab" data-act="view" data-v="board" id="tab-board">Board</button>
     <button class="tab" data-act="view" data-v="plan" id="tab-plan">Plan</button>
@@ -1541,6 +1543,17 @@ function pSet(o){try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}}
 function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catch(e){return null}}
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
+/* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
+const PPVER='2026-12-02 21:36'.startsWith('__')?'':'2026-12-02 21:36';
+let ppNewer='';
+function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
+async function verCheck(){
+  if(!PPVER||!/^https?:/.test(location.protocol))return;
+  try{const r=await fetch('version.txt?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
+    if(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(v)&&v>PPVER&&v!==ppNewer){ppNewer=v;verRender();toast('A newer version of Pool & Plan is out. Open the Pool & Plan menu to update.')}}catch(e){}
+}
+setTimeout(()=>{verRender();verCheck()},0);setInterval(verCheck,15*60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
 const pomoPC=()=>'IdleDetector' in window&&!!(window.matchMedia&&matchMedia('(any-pointer:fine)').matches);
 const pomoAway=()=>{const d=POMO.det;return !!d&&(d.userState==='idle'||d.screenState==='locked')};
 async function pomoStart(fromClick){
@@ -2756,6 +2769,7 @@ const ACT={
   pomoOpen:()=>openPomo(),
   pomoClick:()=>{if(!POMO.det&&POMO.perm!=='denied')pomoStart(true);else openPomo()},
   pomoAllow:()=>{pomoStart(true).then(()=>{if(dlg.open)openPomo()})},
+  verReload:()=>{location.reload()},
   pomoTest:()=>{const c=pGet(),al=pAlert({title:($('#p-title')||{}).value||'',msg:($('#p-msg')||{}).value||''},c.work);
     if(!nGet().topic&&!nGet().desktop){toast('Set up alerts first, under Alerts.');return}
     notify(al.title,al.msg,{tags:'tomato'});toast('Test alert sent.')},
