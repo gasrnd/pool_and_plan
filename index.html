@@ -1532,7 +1532,10 @@ const nFormCfg=()=>({server:(($('#n-server')||{}).value||'').trim()||'https://nt
 /* ---------- Pomodoros: counts screen time on this computer (Chrome or Edge) and sends a break alert ----------
    A new pomodoro starts after a lock of the screen, a long enough pause, or the computer sleeping. Phones are never counted. */
 const PKEY='poolplan.pomo',PRUN='poolplan.pomo.run';
-const pDefaults=()=>({on:true,work:50,again:5,lockBreak:true,awayMin:5});
+const P_TITLE='Time for a break',P_MSG='You’ve been at the screen for {min} min. Lock the screen or step away to start a new pomodoro.';
+const pDefaults=()=>({on:true,work:50,again:5,lockBreak:true,awayMin:5,title:'',msg:''});
+// the alert as you wrote it (empty means the standard text); {min} becomes the minutes at the screen
+const pAlert=(c,mins)=>({title:(c.title||'').trim()||P_TITLE,msg:((c.msg||'').trim()||P_MSG).replace(/\{min\}/g,String(mins))});
 function pGet(){try{return Object.assign(pDefaults(),JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){return pDefaults()}}
 function pSet(o){try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}}
 function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catch(e){return null}}
@@ -1580,7 +1583,7 @@ function pomoTick(){
     const mark=now+Math.random();r.alerted=mark;runSet(r);
     setTimeout(()=>{const x=runGet();if(!x||x.alerted!==mark)return;
       const mins=Math.round((Date.now()-x.start)/60000);
-      notify('Time for a break','You’ve been at the screen for '+mins+' min. Lock the screen or step away to start a new pomodoro.',{tags:'tomato'});
+      const al=pAlert(pGet(),mins);notify(al.title,al.msg,{tags:'tomato'});
       try{beep()}catch(e){}
     },400);
   }
@@ -1613,9 +1616,15 @@ function openPomo(){
     '<div class="hint">Shorter pauses, like reading without touching anything, still count. A computer that sleeps also starts a new pomodoro.</div>'+
     '<h3>This computer</h3>'+perm+
     (m!=null?'<div class="li"><span>Current pomodoro: '+m+' min</span><button type="button" data-act="pomoReset">Start a new one now</button></div>':'')+
-    '<h3>Alerts</h3><div class="li"><span>'+(n.topic?'Sent to your phone through ntfy'+(n.desktop?' and shown here':'')+'.':n.desktop?'Shown on this computer only. Phone alerts aren’t set up.':'Not set up yet: you’d get no alert.')+'</span><button type="button" data-act="openNotify">'+(n.topic?'Change':'Set up')+'</button></div>';
+    '<h3>Alerts</h3><div class="li"><span>'+(n.topic?'Sent to your phone through ntfy'+(n.desktop?' and shown here':'')+'.':n.desktop?'Shown on this computer only. Phone alerts aren’t set up.':'Not set up yet: you’d get no alert.')+'</span><button type="button" data-act="openNotify">'+(n.topic?'Change':'Set up')+'</button></div>'+
+    '<label class="fld"><span>Alert title</span><input type="text" name="ptitle" id="p-title" value="'+esc(c.title||P_TITLE)+'" autocomplete="off"></label>'+
+    '<label class="fld"><span>Alert message</span><textarea name="pmsg" id="p-msg" rows="3">'+esc(c.msg||P_MSG)+'</textarea></label>'+
+    '<div class="hint">{min} is replaced by the minutes you’ve been at the screen. Empty a field to go back to the standard text.</div>'+
+    '<div><button type="button" data-act="pomoTest" id="p-test">Send a test alert</button></div>';
   openDlg('Pomodoros',body,fd=>{
-    pSet({on:fd.get('on')==='on',work:Number(fd.get('work'))||50,again:Number(fd.get('again'))||0,lockBreak:fd.get('lockBreak')==='on',awayMin:Number(fd.get('awayMin'))||5});
+    const tt=String(fd.get('ptitle')||'').trim(),mm=String(fd.get('pmsg')||'').trim();
+    pSet({on:fd.get('on')==='on',work:Number(fd.get('work'))||50,again:Number(fd.get('again'))||0,lockBreak:fd.get('lockBreak')==='on',awayMin:Number(fd.get('awayMin'))||5,
+      title:tt===P_TITLE?'':tt,msg:mm===P_MSG?'':mm});
     if(pGet().on)pomoStart(false);else pomoStop();
   });
 }
@@ -2747,6 +2756,9 @@ const ACT={
   pomoOpen:()=>openPomo(),
   pomoClick:()=>{if(!POMO.det&&POMO.perm!=='denied')pomoStart(true);else openPomo()},
   pomoAllow:()=>{pomoStart(true).then(()=>{if(dlg.open)openPomo()})},
+  pomoTest:()=>{const c=pGet(),al=pAlert({title:($('#p-title')||{}).value||'',msg:($('#p-msg')||{}).value||''},c.work);
+    if(!nGet().topic&&!nGet().desktop){toast('Set up alerts first, under Alerts.');return}
+    notify(al.title,al.msg,{tags:'tomato'});toast('Test alert sent.')},
   pomoReset:()=>{runSet({start:Date.now(),alerted:0});pomoRender();openPomo()},
   openNotify:()=>openNotify(),
   nNew:()=>{const i=$('#n-topic');if(i)i.value=nTopic()},
