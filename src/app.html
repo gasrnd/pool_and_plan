@@ -1271,12 +1271,11 @@ function cardHtml(id,t,all){
     (subs.length&&subOpen?'<div class="subs">'+subs.map(([sid,s])=>'<div class="sub'+(isDone(s)?' is-done':'')+'" data-task="'+sid+'"><button class="tk pr'+(s.priority||4)+'" data-act="toggleTask" data-id="'+sid+'" aria-label="Complete subtask">'+(isDone(s)?'✓':'')+'</button><span>'+fmt(s.title,true)+'</span></div>').join('')+'</div>':'')+'</div>';
 }
 function inLane(l,id,t){
-  if(isEvent(t)&&t.day&&!items.has('s:'+id)&&!sessionsOf(id).length&&st.proj!=='b:CALENDAR')return false;   // all-day and multi-day events: only on the CALENDAR board (and the calendar)
   if(l.type==='proj')return pidOf(t)===l.id&&(st.proj!=='@periodic'||!!t.recur||sessionsOf(id).some(e=>e[1].repeat));
   if(l.type==='sec')return pidOf(t)===st.proj&&secOf(t)===l.id;
   if(l.type==='label')return l.id?(t.labels||[]).includes(l.id):!(t.labels||[]).length;
   const td=tdy();
-  if(l.id==='late')return !isDone(t)&&((t.day&&t.day<td)||(t.deadline&&t.deadline<td)||!!missedBlock(id));
+  if(l.id==='late')return !isDone(t)&&((t.day&&lastDay(t)<td)||(t.deadline&&t.deadline<td)||!!missedBlock(id));
   if(l.id==='later')return (t.day&&t.day>l.after)||(t.deadline&&t.deadline>l.after)||sessionsOf(id).some(e=>!e[1].repeat&&e[1].date>l.after);
   return onDay(t,l.id)||t.deadline===l.id||sessionsOf(id).some(e=>occursOn(e[1],l.id));
 }
@@ -1845,7 +1844,7 @@ function fire(ev,id,depth){
 }
 function runTimeRules(){
   if(timeRulesRan)return;timeRulesRan=true;const t=tdy();
-  byKind('task').forEach(([id,x])=>{if(isDone(x))return;const nb=nextBlock(id),k=x.day||(nb&&nb.k)||x.deadline||'';if((k&&k<t)||missedBlock(id))fire('overdue',id);else if(k===t)fire('dueToday',id)});
+  byKind('task').forEach(([id,x])=>{if(isDone(x)||isEvent(x))return;const nb=nextBlock(id),k=x.day||(nb&&nb.k)||x.deadline||'';if((k&&k<t)||missedBlock(id))fire('overdue',id);else if(k===t)fire('dueToday',id)});
 }
 
 /* ---------- smart quick add ---------- */
@@ -3012,14 +3011,16 @@ function quickDay(k){const dw=new Date().getDay();return ymd(addDays(new Date(),
 // Move every overdue task to one day, like Todoist's "Reschedule". Times are kept; deadlines are left alone.
 function reschedAll(day){
   if(!day)return;const td=tdy();let n=0;
+  let ev=0;
   byKind('task').forEach(([id,t])=>{
-    if(isDone(t))return;
+    if(!isDone(t)&&isEvent(t)&&((t.day&&t.day<td)||missedBlock(id)))ev++;
+    if(isDone(t)||isEvent(t))return;   // events keep their date: complete them instead
     const mb=missedBlock(id);
     if(mb){const e=sessionsOf(id).find(x=>x[1]===mb);if(e){put(e[0],Object.assign({},mb,{date:day}));n++}return}
     if(t.day&&t.day<td){put(id,Object.assign({},t,{day:day}));n++}
   });
   st.resched=false;render();
-  toast(n?(n===1?'1 task':n+' tasks')+' moved to '+dateName(day)+'.':'Nothing to move.');
+  toast((n?(n===1?'1 task':n+' tasks')+' moved to '+dateName(day)+'.':'Nothing to move.')+(ev?' Events keep their date: tick them off when they\u2019re past.':''));
 }
 function dropOnLane(id,tg){
   const t=items.get(id);if(!t)return;const n=Object.assign({},t);
