@@ -40,7 +40,7 @@ Pool & Plan can read more than one Todoist account (⋯ menu → Todoist account
 - Each account is read with the same rules as above.
 - **Boards with the same name are shown together.** ADMIN from one account and ADMIN from another become one ADMIN board holding the lists of both.
 - **Every list stays in its own account.** Lists from other accounts carry the account's name, e.g. "LCDLS · gas_rnd". Tasks are saved back to the account they came from.
-- **Only the main account's Inbox and settings** (`NOTES Config`) are used. Other accounts contribute their lists only.
+- **Only the main account's Inbox** is shown. **Settings** come from the account that has a `NOTES Config` list (the main one if several do). Accounts → "Keep settings here" copies them to another account and deletes the old list. Other accounts contribute their lists only.
 - **Moving a task between accounts is not possible**: Todoist can't move a task from one account to another, and copying would lose its comments, history and any Notion link. Dragging between lists of different accounts is blocked.
 - **Placing a project from another account on a board:** a project like `LCDLS` that carries no board in its name shows as its own board. Dragging it onto another board (coming with write-back) records the placement in the `Layout` setting.
 
@@ -89,8 +89,11 @@ One task per setting. The task name is the setting; its description holds the da
 | `Sorting` | Sorting chosen for each board |
 | `Layout` | Board order and colours |
 | `Order` | Your manual order in views that mix lists: Today, each day in Upcoming, each label |
+| `Pomodoros` | Length, rules, and the alert's title and message |
+| `Alerts` | ntfy server, topic, and whether task names are shown. "Show on this computer" stays with each browser |
+| `Alert schedule` | Reminders already handed to ntfy, so any browser or device can skip or cancel them |
 
-These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but is not needed.
+These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but is not needed. Because they live in Todoist, a browser that forgets its data (or a new device) gets them back as soon as the account is connected.
 
 ## Syncing
 

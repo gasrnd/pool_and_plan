@@ -360,7 +360,7 @@
 
   /* ---------- settings ---------- */
 
-  const SETTINGS = ['Zones', 'Zone grid', 'Rules', 'Sorting', 'Layout', 'Order'];
+  const SETTINGS = ['Zones', 'Zone grid', 'Rules', 'Sorting', 'Layout', 'Order', 'Pomodoros', 'Alerts', 'Alert schedule'];
 
   function readSettings(items, s) {
     const out = {}, ids = {}, seen = {};

@@ -666,13 +666,16 @@ async function tdSync(full){
   }finally{TD.busy=false}
 }
 function tdBuild(){
-  try{tdBuildInner();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon()},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
+  try{tdBuildInner();tdSeedSettings();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon()},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
 }
 function tdBuildInner(){TD.buildError='';
   const P=window.PPMap,m=new Map(),merged=new Map();TD.taskAcc=new Map();
   const structs=TD.accounts.map(a=>P.buildStructure([...a.raw.projects.values()],[...a.raw.sections.values()],null));
-  const main=TD.accounts[0],S0=structs[0];
-  const set=main&&S0?P.readSettings([...main.raw.items.values()],S0):{values:{},ids:{}},v=set.values;TD.settings=set;
+  // settings: the account that has a NOTES Config list (the main one if several do), else the main account
+  const cand=structs.map((S,i)=>S&&S.configSectionId?i:-1).filter(i=>i>=0),sai=cand.includes(0)?0:(cand.length?cand[0]:0);TD.setAi=sai;
+  const setAcc=TD.accounts[sai],setS=structs[sai];
+  const set=setAcc&&setS?P.readSettings([...setAcc.raw.items.values()],setS):{values:{},ids:{}},v=set.values;TD.settings=set;
+  Object.keys(TD.setPend).forEach(k=>{if(JSON.stringify(v[k])===JSON.stringify(TD.setPend[k]))delete TD.setPend[k];else v[k]=TD.setPend[k]});
   const many=TD.accounts.length>1;
   structs.forEach((S,ai)=>S.boards.forEach(b=>{
     if(!merged.has(b.name))merged.set(b.name,{name:b.name,lists:[],first:merged.size});
@@ -856,20 +859,44 @@ function tdCheckDur(job,acc,j){
   if(fix.length)TD.queue.push({ai:job.ai,email:job.email,cmds:fix});
   else job.cmds.forEach(c=>{const a=c.args;if(a&&a.duration){const rid=c.type==='item_add'?(TD.tempMap[c.temp_id]||c.temp_id):a.id;TD.durRetry.delete(rid)}});
 }
-// Settings live in NOTES Config of the main account, one task per setting.
+// Settings live in the NOTES Config list (POOL project) of one account, one task per setting: see TD.setAi.
+// Values written but not yet echoed back by Todoist are kept in TD.setPend, so a sync in between doesn't undo them.
+TD.setPend={};const SYNCED=['Pomodoros','Alerts','Alert schedule'];
 function tdSaveSetting(name,value,now){
+  if(SYNCED.includes(name)){TD.setPend[name]=JSON.parse(JSON.stringify(value));if(TD.settings)TD.settings.values[name]=TD.setPend[name]}
   clearTimeout(TD.setTimers[name]);
   TD.setTimers[name]=setTimeout(()=>{
-    const S=TD.structs[0],P=window.PPMap;if(!S)return;
-    if(!S.poolProjectId){toast('Settings need a POOL project in the main Todoist account.');return}
+    const ai=TD.setAi||0,S=TD.structs[ai],P=window.PPMap;if(!S)return;
+    if(!S.poolProjectId){toast('Settings need a POOL project in '+accName(TD.accounts[ai])+'.');return}
     const ids=(TD.settings&&TD.settings.ids)||{},cmds=[];
     let sec=S.configSectionId;
     if(!sec){sec='cfg-'+tdUuid();cmds.push({type:'section_add',uuid:tdUuid(),temp_id:sec,args:{name:'NOTES Config',project_id:S.poolProjectId}})}
     const tmp='set-'+tdUuid(),c=P.writeSetting(name,value,Object.assign({},S,{configSectionId:sec}),ids,tdUuid,tmp);cmds.push(c);
     if(c.type==='item_add'){if(!TD.settings)TD.settings={values:{},ids:{}};TD.settings.ids[name]=tmp}
     if(!S.configSectionId)S.configSectionId=sec;
-    tdSend(0,cmds);
+    tdSend(ai,cmds);
   },now?0:700);
+}
+async function tdMoveSettings(fromI,toI){
+  const P=window.PPMap,S=TD.structs[toI],vals=Object.assign({},TD.settings&&TD.settings.values||{}),names=Object.keys(vals).filter(k=>vals[k]!=null);
+  const to=TD.accounts[toI],from=TD.accounts[fromI],cmds=[];
+  let sec=S.configSectionId;
+  if(!sec){sec='cfg-'+tdUuid();cmds.push({type:'section_add',uuid:tdUuid(),temp_id:sec,args:{name:'NOTES Config',project_id:S.poolProjectId}})}
+  const have=P.readSettings([...to.raw.items.values()],Object.assign({},S,{configSectionId:sec})).ids;
+  names.forEach(k=>cmds.push(P.writeSetting(k,vals[k],Object.assign({},S,{configSectionId:sec}),have,tdUuid,'set-'+tdUuid())));
+  tdSend(toI,cmds);
+  for(let n=0;n<60;n++){   // wait for Todoist to confirm the copy
+    await new Promise(r=>setTimeout(r,500));
+    const S2=TD.structs[toI];if(!S2||!S2.configSectionId)continue;
+    const got=P.readSettings([...to.raw.items.values()],S2).ids;if(names.every(k=>got[k]))break;
+    if(n===59)return 'Todoist didn\u2019t confirm the copy to '+accName(to)+', so nothing was deleted. Try again in a moment.';
+  }
+  const old=TD.structs[fromI]&&TD.structs[fromI].configSectionId;
+  if(old&&fromI!==toI){
+    const del=[];from.raw.items.forEach(t=>{if(t.section_id===old&&!t.is_deleted)del.push({type:'item_delete',uuid:tdUuid(),args:{id:t.id}})});
+    tdSend(fromI,del.concat([{type:'section_delete',uuid:tdUuid(),args:{id:old}}]));
+  }
+  return 'Settings are now kept in '+accName(to)+'.';
 }
 function tdSaveKind(k){
   if(k==='zone')tdSaveSetting('Zones',byKind('zone').sort((a,b)=>(a[1].order||0)-(b[1].order||0)).map(([id,z])=>({id:id,name:z.name,color:z.color,order:z.order})));
@@ -1019,12 +1046,12 @@ function openAccounts(){
   curTask=null;reopen=openAccounts;
   if(!window.PPMap){openDlg('Accounts','<div class="hint">Todoist accounts can be connected on the website version of Pool &amp; Plan.</div>',null);return}
   const status=a=>a.error==='auth'?'token not accepted':a.error?'not reachable':a.lastOk?'synced '+hm(new Date(a.lastOk).getHours()*60+new Date(a.lastOk).getMinutes()):'not synced yet';
-  const rows=TD.accounts.map((a,i)=>'<div class="acc"><div class="li"><span><b>'+esc(accName(a))+'</b>'+(a.label&&a.email?' · '+esc(a.email):'')+(i===0?' · main':'')+' · '+status(a)+(a.lastOk?' · '+a.raw.projects.size+' projects, '+a.raw.sections.size+' sections, '+a.raw.items.size+' tasks loaded':'')+'</span>'+
-    (i>0?'<button type="button" data-act="tdMain" data-id="'+i+'">Make main</button>':'')+'<button type="button" data-act="tdRetoken" data-id="'+i+'">Replace token</button><button type="button" data-act="tdRemove" data-id="'+i+'">Remove</button></div>'+
+  const rows=TD.accounts.map((a,i)=>'<div class="acc"><div class="li"><span><b>'+esc(accName(a))+'</b>'+(a.label&&a.email?' · '+esc(a.email):'')+(i===0?' · main':'')+(i===(TD.setAi||0)?' · settings':'')+' · '+status(a)+(a.lastOk?' · '+a.raw.projects.size+' projects, '+a.raw.sections.size+' sections, '+a.raw.items.size+' tasks loaded':'')+'</span>'+
+    (i>0?'<button type="button" data-act="tdMain" data-id="'+i+'">Make main</button>':'')+(i!==(TD.setAi||0)?'<button type="button" data-act="tdSetHere" data-id="'+i+'">Keep settings here</button>':'')+'<button type="button" data-act="tdRetoken" data-id="'+i+'">Replace token</button><button type="button" data-act="tdRemove" data-id="'+i+'">Remove</button></div>'+
     '<div class="row acc-new" id="acc-new-'+i+'" hidden><input type="text" name="username" autocomplete="username" value="'+esc(accName(a))+'" hidden aria-hidden="true" tabindex="-1">'+
     '<input type="password" id="acc-tok-'+i+'" autocomplete="current-password" placeholder="New Todoist API token" aria-label="New token for '+esc(accName(a))+'">'+
     '<button type="button" data-act="tdRetokenSave" data-id="'+i+'">Save token</button></div></div>').join('');
-  const body='<div class="hint">The main account\u2019s Inbox and NOTES Config settings are used; the others contribute their lists. Boards with the same name are shown together; each list stays in its own account.</div>'+
+  const body='<div class="hint">The main account\u2019s Inbox is shown. Settings (layout, rules, routine, Pomodoros, alerts) are kept in the NOTES Config list of the account marked \u201csettings\u201d, so every browser and device gets them when you connect it. The others contribute their lists. Boards with the same name are shown together; each list stays in its own account.</div>'+
     '<div class="list">'+(rows||'<div class="hint">No accounts connected.</div>')+'</div><div class="hint" id="f-accmsg"></div><h3>Add an account</h3>'+
     '<input type="text" id="f-accname" name="username" autocomplete="username" placeholder="Account name, e.g. gas_rnd" aria-label="Account name">'+
     '<input type="password" id="f-acctoken" name="password" autocomplete="current-password" placeholder="Todoist API token" aria-label="Todoist API token">'+
@@ -1497,8 +1524,18 @@ function renderAlerts(){
    Settings are kept in this browser only. Only the alert text is sent, never task data. */
 const NKEY='poolplan.notify';
 const nDefaults=()=>({server:'https://ntfy.sh',topic:'',desktop:false,names:true});
-function nGet(){try{return Object.assign(nDefaults(),JSON.parse(localStorage.getItem(NKEY)||'{}'))}catch(e){return nDefaults()}}
-function nSet(o){try{localStorage.setItem(NKEY,JSON.stringify(o))}catch(e){}}
+const tdSetting=k=>TD.on&&TD.settings&&TD.settings.values&&TD.settings.values[k]&&typeof TD.settings.values[k]==='object'?TD.settings.values[k]:null;
+// shared in Todoist: server, topic, names. "Show on this computer" (desktop) stays with each browser.
+const nShared=o=>({server:o.server,topic:o.topic,names:o.names});
+function nGet(){let l={};try{l=JSON.parse(localStorage.getItem(NKEY)||'{}')||{}}catch(e){}const t=tdSetting('Alerts');return Object.assign(nDefaults(),l,t?nShared(t):{},{desktop:!!l.desktop})}
+function nSet(o){try{localStorage.setItem(NKEY,JSON.stringify(o))}catch(e){}if(TD.on)tdSaveSetting('Alerts',nShared(o))}
+// the first time an account is connected in a browser that already has these settings, put them in Todoist
+function tdSeedSettings(){
+  if(!TD.on||!TD.settings||TD.seeded||!TD.accounts.length||!TD.accounts.every(a=>a.lastOk))return;TD.seeded=true;
+  const v=TD.settings.values,loc=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
+  const n=loc(NKEY);if(v.Alerts==null&&n&&n.topic)tdSaveSetting('Alerts',nShared(Object.assign(nDefaults(),n)));
+  const pm=loc(PKEY);if(v.Pomodoros==null&&pm)tdSaveSetting('Pomodoros',Object.assign(pDefaults(),pm));
+}
 function nTopic(){const a=new Uint8Array(16);crypto.getRandomValues(a);return 'poolplan-'+[...a].map(x=>(x%36).toString(36)).join('')}
 async function notify(title,message,o){
   o=o||{};const c=o.cfg||nGet();let ok=false;
@@ -1537,13 +1574,13 @@ const P_TITLE='Time for a break',P_MSG='You’ve been at the screen for {min} mi
 const pDefaults=()=>({on:true,work:50,again:5,lockBreak:true,awayMin:5,title:'',msg:''});
 // the alert as you wrote it (empty means the standard text); {min} becomes the minutes at the screen
 const pAlert=(c,mins)=>({title:(c.title||'').trim()||P_TITLE,msg:((c.msg||'').trim()||P_MSG).replace(/\{min\}/g,String(mins))});
-function pGet(){try{return Object.assign(pDefaults(),JSON.parse(localStorage.getItem(PKEY)||'{}'))}catch(e){return pDefaults()}}
-function pSet(o){try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}}
+function pGet(){let l={};try{l=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){}return Object.assign(pDefaults(),l,tdSetting('Pomodoros')||{})}
+function pSet(o){try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}if(TD.on)tdSaveSetting('Pomodoros',o)}
 function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catch(e){return null}}
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-06 18:56'.startsWith('__')?'':'2026-12-06 18:56';
+const PPVER='2026-12-08 08:35'.startsWith('__')?'':'2026-12-08 08:35';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -1705,6 +1742,7 @@ async function ntfyScheduleNow(){
   const c=nGet();if(!TD.on||!loaded||!c.topic||schedBusy)return;schedBusy=true;
   try{
     let old={};try{old=JSON.parse(localStorage.getItem(NSKEY)||'{}')||{}}catch(e){}
+    const shared=tdSetting('Alert schedule');if(shared)old=Object.assign({},shared);
     if(old.__topic!==c.topic)old={__topic:c.topic};
     const base=String(c.server||'https://ntfy.sh').replace(/\/+$/,''),now=Date.now(),next={__topic:c.topic};
     for(const w of remFireTimes()){
@@ -1719,6 +1757,9 @@ async function ntfyScheduleNow(){
       if(o&&o.at>now){try{await fetch(base+'/'+encodeURIComponent(c.topic)+'/'+encodeURIComponent(k)+'/delete',{mode:'no-cors'})}catch(e){next[k]=o}}
     }
     try{localStorage.setItem(NSKEY,JSON.stringify(next))}catch(e){}
+    // drop entries more than a day past, then share it if it changed
+    Object.keys(next).forEach(k=>{if(k!=='__topic'&&next[k]&&next[k].at<now-864e5)delete next[k]});
+    if(JSON.stringify(next)!==JSON.stringify(shared||{}))tdSaveSetting('Alert schedule',next);
   }finally{schedBusy=false}
 }
 
@@ -2803,6 +2844,13 @@ const ACT={
   tdSyncNow:()=>{if(TD.on)tdSync(false).then(()=>toast('Synced with Todoist.')).catch(()=>{})},
   tdAccounts:()=>openAccounts(),
   toggleSubs:(b,id)=>{if(openSubs.has(id))openSubs.delete(id);else openSubs.add(id);lsSet('poolplan.opensubs',[...openSubs]);renderBoard()},
+  tdSetHere:(b,id)=>{
+    const i=+id,to=TD.accounts[i],fromI=TD.setAi||0,from=TD.accounts[fromI];if(!to||i===fromI)return;
+    const S=TD.structs[i];if(!S||!S.poolProjectId){toast(accName(to)+' needs a POOL project first.');return}
+    const oldSec=TD.structs[fromI]&&TD.structs[fromI].configSectionId;
+    if(oldSec&&!confirmed(b,'Copy all settings to '+accName(to)+' and delete the NOTES Config list in '+accName(from)+'?','Move settings'))return;
+    tdMoveSettings(fromI,i).then(msg=>{toast(msg);openAccounts()});
+  },
   tdMain:(b,id)=>{
     const i=+id;if(!(i>0)||!TD.accounts[i])return;
     const [a]=TD.accounts.splice(i,1);TD.accounts.unshift(a);tdSave();tdBuild();
