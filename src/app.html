@@ -627,12 +627,15 @@ function tdMerge(acc,j){
   if(!acc.raw.reminders)acc.raw.reminders=new Map();
   if(!acc.raw.notes)acc.raw.notes=new Map();
   if(j.full_sync)acc.raw.notes.clear();
+  // an event that vanishes in a full sync may have been completed elsewhere: ask Todoist for completed events again
+  const evBefore=j.full_sync?[...acc.raw.items.values()].filter(o=>!o.checked&&evCat({labels:o.labels||[]})).map(o=>o.id):[];
   if(j.full_sync){acc.raw.projects.clear();acc.raw.sections.clear();acc.raw.items.clear()}
   if(j.full_sync)acc.raw.reminders.clear();
   if(j.user&&j.user.email)acc.email=j.user.email;
   ['projects','sections','items','reminders','notes'].forEach(k=>{
-    (j[k]||[]).forEach(o=>{if(o.is_deleted||(k!=='items'&&k!=='reminders'&&k!=='notes'&&o.is_archived))acc.raw[k].delete(o.id);else acc.raw[k].set(o.id,o)});
+    (j[k]||[]).forEach(o=>{if(k==='items')doneEvNote(acc,o);if(o.is_deleted||(k!=='items'&&k!=='reminders'&&k!=='notes'&&o.is_archived))acc.raw[k].delete(o.id);else acc.raw[k].set(o.id,o)});
   });
+  if(evBefore.some(id=>!acc.raw.items.has(id)))TD.doneBlocks.clear();
   if(j.sync_token)acc.syncToken=j.sync_token;
 }
 async function tdSyncAcc(acc,full){
@@ -961,29 +964,51 @@ function tdDel(id){
   toast('That can’t be removed from Todoist here.');render();
 }
 // Completing: Todoist itself moves a repeating task to its next date.
-TD.doneEv=new Map();TD.doneRanges=new Set();let doneEvTimer=0;
+/* Completed events stay on the calendar. Todoist only gives completed tasks by due date, at most 6 weeks per request,
+   so the calendar asks in fixed 6-week blocks, starting 12 weeks before the first visible day (a trip that began
+   earlier still covers today). Blocks are asked again after 15 minutes, and events completed while the app is open
+   (here or in Todoist) are kept as they come in through sync. */
+TD.doneEv=new Map();TD.doneBlocks=new Map();TD.doneErr='';let doneEvTimer=0;
+const DONE_BLK=42,DONE_BACK=84,DONE_FRESH=15*60000;
+const dayNo=k=>Math.round(pdate(k).getTime()/864e5),noDay=n=>ymd(new Date(n*864e5+12*36e5));
 function doneEvWanted(from,to){   // called when the calendar shows from..to (YYYY-MM-DD)
-  if(!TD.on||!loaded)return;const key=from+'|'+to;if(TD.doneRanges.has(key))return;
-  clearTimeout(doneEvTimer);doneEvTimer=setTimeout(()=>doneEvFetch(from,to,key),400);
+  if(!TD.on||!loaded)return;
+  const a=Math.floor((dayNo(from)-DONE_BACK)/DONE_BLK),b=Math.floor(dayNo(to)/DONE_BLK),need=[];
+  for(let i=a;i<=b;i++){const t=TD.doneBlocks.get(i);if(!t||(t!=='busy'&&Date.now()-t>DONE_FRESH))need.push(i)}
+  if(!need.length)return;
+  clearTimeout(doneEvTimer);doneEvTimer=setTimeout(()=>doneEvFetch(need),300);
 }
-async function doneEvFetch(from,to,key){
-  if(TD.doneRanges.has(key))return;TD.doneRanges.add(key);
-  const since=from+'T00:00:00Z',until=ymd(addDays(pdate(to),1))+'T00:00:00Z';let added=0;
-  for(let ai=0;ai<TD.accounts.length;ai++){
-    const acc=TD.accounts[ai],S=TD.structs[ai];if(!acc||!S)continue;
-    try{
-      let cursor='',pages=0;
-      do{
-        const u=new URL('https://api.todoist.com/api/v1/tasks/completed/by_due_date');
-        u.searchParams.set('since',since);u.searchParams.set('until',until);u.searchParams.set('limit','200');if(cursor)u.searchParams.set('cursor',cursor);
-        const r=await fetch(u,{headers:{Authorization:'Bearer '+acc.token}});if(!r.ok)break;
-        const j=await r.json();
-        (j.items||[]).forEach(it=>{if(!evCat({labels:it.labels}))return;if(!TD.doneEv.has(it.id))added++;TD.doneEv.set(it.id,{raw:it,ai:ai})});
-        cursor=j.next_cursor||'';
-      }while(cursor&&++pages<10);
-    }catch(e){TD.doneRanges.delete(key)}
+async function doneEvFetch(blocks){
+  let added=0,err='';
+  for(const i of blocks){
+    if(TD.doneBlocks.get(i)==='busy')continue;TD.doneBlocks.set(i,'busy');
+    const since=noDay(i*DONE_BLK)+'T00:00:00Z',until=noDay((i+1)*DONE_BLK)+'T00:00:00Z';let ok=true;
+    for(let ai=0;ai<TD.accounts.length;ai++){
+      const acc=TD.accounts[ai],S=TD.structs[ai];if(!acc||!S)continue;
+      try{
+        let cursor='',pages=0;
+        do{
+          const u=new URL('https://api.todoist.com/api/v1/tasks/completed/by_due_date');
+          u.searchParams.set('since',since);u.searchParams.set('until',until);u.searchParams.set('limit','200');if(cursor)u.searchParams.set('cursor',cursor);
+          const r=await fetch(u,{headers:{Authorization:'Bearer '+acc.token}});
+          if(!r.ok){ok=false;err=accName(acc)+': Todoist answered '+r.status;break}
+          const j=await r.json();
+          (j.items||[]).forEach(it=>{if(!evCat({labels:it.labels}))return;const had=TD.doneEv.get(it.id);if(!had||JSON.stringify(had.raw.due)!==JSON.stringify(it.due)||had.raw.description!==it.description)added++;TD.doneEv.set(it.id,{raw:it,ai:ai})});
+          cursor=j.next_cursor||'';
+        }while(cursor&&++pages<10);
+      }catch(e){ok=false;err=accName(acc)+': '+(e.message||'no connection')}
+    }
+    if(ok)TD.doneBlocks.set(i,Date.now());else TD.doneBlocks.delete(i);
   }
+  if(err&&err!==TD.doneErr){TD.doneErr=err;toast('Couldn\u2019t load completed events ('+err+'). Completed trips may be missing from the calendar.');console.warn('Completed events:',err)}
+  if(!err)TD.doneErr='';
   if(added)tdBuild();
+}
+// Events completed or reopened while the app is open, from any device: keep them for the calendar.
+function doneEvNote(acc,o){
+  const ai=TD.accounts.indexOf(acc);if(ai<0)return;
+  if(o.is_deleted||!o.checked)TD.doneEv.delete(o.id);
+  else if(evCat({labels:o.labels||[]}))TD.doneEv.set(o.id,{raw:o,ai:ai});
 }
 function tdComplete(id){
   const t=items.get(id),ai=tdAccOfTask(id,t),acc=TD.accounts[ai],r=acc&&acc.raw.items.get(id);
