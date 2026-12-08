@@ -505,11 +505,12 @@ const REP={'':'Does not repeat',daily:'Every day',weekdays:'Every weekday',weekl
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Todoist-style formatting in titles: **bold**, *italic*, `code`, ~~strike~~, [text](url) and bare links.
-   linkable=false shows links as underlined text (inside blocks and chips, where a click opens the task). */
+   Links open in a new tab everywhere, also inside blocks and chips: a click on the link opens it, anywhere else opens the task.
+   linkable=false shows links as underlined text only. */
 function fmt(raw,linkable){
   const codes=[];let h=esc(raw).replace(/`([^`]+)`/g,(m,c)=>{codes.push(c);return '\u0000'+(codes.length-1)+'\u0000'});
   const short=u=>u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,'').slice(0,40)+(u.replace(/^https?:\/\/(www\.)?/,'').length>40?'…':'');
-  const link=(u,t)=>linkable?'<a class="lk" href="'+u+'" target="_blank" rel="noopener">'+t+'</a>':'<span class="lk">'+t+'</span>';
+  const link=(u,t)=>linkable!==false?'<a class="lk" href="'+u+'" target="_blank" rel="noopener">'+t+'</a>':'<span class="lk">'+t+'</span>';
   // [text](target): any target. No scheme means a web address; scripts and data URLs are refused.
   h=h.replace(/\[([^\]]+)\]\(\s*([^\s)]+)\s*\)/g,(m,t,u)=>{
     const scheme=/^([a-z][a-z0-9+.-]*):/i.exec(u);
@@ -1347,7 +1348,7 @@ function renderBoard(){
   let html=lanesDef().map(l=>{
     const list=laneTasks(l,all);
     if(l.optional&&!list.length)return '';
-    return '<div class="lane'+(l.id===tdy()?' is-today':'')+'" data-lane="'+esc(l.id)+'" data-ltype="'+l.type+'"><div class="lane-h'+(l.edit?' mv':'')+'">'+(l.type==='proj'&&l.id?'<span class="dot p'+l.color+'"></span>':'')+'<b>'+esc(l.name)+'</b>'+(l.tag?'<span class="ltag">'+esc(l.tag)+'</span>':'')+'<i>'+list.length+'</i>'+
+    return '<div class="lane'+(l.id===tdy()?' is-today':'')+'" data-lane="'+esc(l.id)+'" data-ltype="'+l.type+'"><div class="lane-h'+(l.edit?' mv':'')+'">'+(l.type==='proj'&&l.id?'<span class="dot p'+l.color+'"></span>':'')+'<b>'+fmt(l.name)+'</b>'+(l.tag?'<span class="ltag">'+esc(l.tag)+'</span>':'')+'<i>'+list.length+'</i>'+
       (l.id==='late'?'<button class="resched" data-act="reschedOpen" aria-expanded="'+(st.resched?'true':'false')+'">Reschedule</button>':'')+
       (l.edit?'<button class="mini" data-act="editSection" data-id="'+l.id+'">Edit</button>':'')+(l.type==='proj'&&l.id?'<button class="mini" data-act="editList" data-id="'+l.id+'">Edit</button>':'')+'</div>'+
       (l.id==='late'&&st.resched?'<div class="resched-pop" role="group" aria-label="Move all overdue tasks to">'+[['today','Today'],['tomorrow','Tomorrow'],['weekend','This weekend'],['nextweek','Next week']].map(q=>'<button type="button" class="mini" data-act="reschedTo" data-d="'+q[0]+'">'+q[1]+'</button>').join('')+
@@ -1537,13 +1538,32 @@ function tdSeedSettings(){
   const pm=loc(PKEY);if(v.Pomodoros==null&&pm)tdSaveSetting('Pomodoros',Object.assign(pDefaults(),pm));
 }
 function nTopic(){const a=new Uint8Array(16);crypto.getRandomValues(a);return 'poolplan-'+[...a].map(x=>(x%36).toString(36)).join('')}
+/* [text](url) and bare links in an alert: the watch shows plain text ("text"), and on the phone tapping the
+   notification opens the first link, with a button for each link (ntfy allows three). */
+function alertLinks(title,message){
+  const links=[],seen=new Set();
+  const add=(label,u)=>{const sc=/^([a-z][a-z0-9+.-]*):/i.exec(u);if(sc&&/^(javascript|data|vbscript|file)$/i.test(sc[1]))return false;
+    const url=sc?u:'https://'+u.replace(/^\/\//,'');if(!seen.has(url)){seen.add(url);links.push({label:label,url:url})}return true};
+  const clean=t=>String(t||'').replace(/\[([^\]]+)\]\(\s*([^\s)]+)\s*\)/g,(m,l,u)=>{add(l,u);return l})
+    .replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,(m,pre,u)=>{add(u.replace(/^https?:\/\/(www\.)?/,'').slice(0,30),u);return m});
+  const t=plainText(clean(title)),msg=plainText(clean(message));
+  return {title:t,message:msg,links:links};
+}
+function ntfyBody(topic,title,message,extra){
+  const a=alertLinks(title,message),b=Object.assign({topic:topic,title:a.title,message:a.message||a.title},extra||{});
+  if(a.links.length){b.click=a.links[0].url;b.actions=a.links.slice(0,3).map(l=>({action:'view',label:l.label.slice(0,40),url:l.url,clear:true}))}
+  return b;
+}
 async function notify(title,message,o){
   o=o||{};const c=o.cfg||nGet();let ok=false;
   if(c.topic){
     try{const r=await fetch(String(c.server||'https://ntfy.sh').replace(/\/+$/,'')+'/',{method:'POST',
-      body:JSON.stringify({topic:c.topic,title:title,message:message||title,priority:o.priority||4,tags:o.tags?[o.tags]:[]})});ok=r.ok}catch(e){}
+      body:JSON.stringify(ntfyBody(c.topic,title,message||title,{priority:o.priority||4,tags:o.tags?[o.tags]:[]}))});ok=r.ok}catch(e){}
   }
-  if(c.desktop&&'Notification' in window&&Notification.permission==='granted'){try{new Notification(title,{body:message||''});ok=true}catch(e){}}
+  if(c.desktop&&'Notification' in window&&Notification.permission==='granted'){
+    try{const a=alertLinks(title,message||''),n=new Notification(a.title,{body:a.message});
+      if(a.links.length)n.onclick=()=>{try{window.open(a.links[0].url,'_blank','noopener')}catch(x){}n.close()};ok=true}catch(e){}
+  }
   return ok;
 }
 function openNotify(){
@@ -1580,7 +1600,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-08 08:35'.startsWith('__')?'':'2026-12-08 08:35';
+const PPVER='2026-12-08 11:17'.startsWith('__')?'':'2026-12-08 11:17';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -1668,7 +1688,7 @@ function openPomo(){
     '<h3>Alerts</h3><div class="li"><span>'+(n.topic?'Sent to your phone through ntfy'+(n.desktop?' and shown here':'')+'.':n.desktop?'Shown on this computer only. Phone alerts aren’t set up.':'Not set up yet: you’d get no alert.')+'</span><button type="button" data-act="openNotify">'+(n.topic?'Change':'Set up')+'</button></div>'+
     '<label class="fld"><span>Alert title</span><input type="text" name="ptitle" id="p-title" value="'+esc(c.title||P_TITLE)+'" autocomplete="off"></label>'+
     '<label class="fld"><span>Alert message</span><textarea name="pmsg" id="p-msg" rows="3">'+esc(c.msg||P_MSG)+'</textarea></label>'+
-    '<div class="hint">{min} is replaced by the minutes you’ve been at the screen. Empty a field to go back to the standard text.</div>'+
+    '<div class="hint">{min} is replaced by the minutes you’ve been at the screen. A link written as [text](https://…) shows as “text” on the watch; on the phone, tapping the alert opens it. Empty a field to go back to the standard text.</div>'+
     '<div><button type="button" data-act="pomoTest" id="p-test">Send a test alert</button></div>';
   openDlg('Pomodoros',body,fd=>{
     const tt=String(fd.get('ptitle')||'').trim(),mm=String(fd.get('pmsg')||'').trim();
@@ -1731,7 +1751,7 @@ function remFireTimes(){
       if(r.at)at=pdate(r.at.slice(0,10)).getTime()+toMin(r.at.slice(11,16))*60000;
       else{if(!ses)return;at=pdate(ses.date).getTime()+(ses.start-r.min)*60000}
       if(at<=now+15000||at>max)return;
-      out.push({seq:('pp-'+id+'-'+key).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64),at:at,title:plainText(t.title),start:ses&&r.min!=null?hm(ses.start):''});
+      out.push({seq:('pp-'+id+'-'+key).replace(/[^A-Za-z0-9_-]/g,'').slice(0,64),at:at,title:String(t.title||''),start:ses&&r.min!=null?hm(ses.start):''});
     });
   });
   return out;
@@ -1749,7 +1769,7 @@ async function ntfyScheduleNow(){
       const title=c.names===false?'Reminder':w.title,message=c.names===false?(w.start?'A task starts at '+w.start+'.':'You have a task reminder.'):(w.start?'Starts at '+w.start:'Reminder');
       const sig=w.at+'|'+title+'|'+message;
       if(old[w.seq]&&old[w.seq].sig===sig){next[w.seq]=old[w.seq];continue}
-      try{const r=await fetch(base+'/',{method:'POST',body:JSON.stringify({topic:c.topic,title:title,message:message,tags:['alarm_clock'],priority:4,delay:String(Math.floor(w.at/1000)),sequence_id:w.seq})});
+      try{const r=await fetch(base+'/',{method:'POST',body:JSON.stringify(ntfyBody(c.topic,title,message,{tags:['alarm_clock'],priority:4,delay:String(Math.floor(w.at/1000)),sequence_id:w.seq}))});
         if(r.ok)next[w.seq]={at:w.at,sig:sig}}catch(e){}
     }
     for(const k of Object.keys(old)){
