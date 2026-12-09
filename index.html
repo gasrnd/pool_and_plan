@@ -649,6 +649,7 @@ function tdMerge(acc,j){
   if(j.full_sync){acc.raw.projects.clear();acc.raw.sections.clear();acc.raw.items.clear()}
   if(j.full_sync)acc.raw.reminders.clear();
   if(j.user&&j.user.email)acc.email=j.user.email;
+  if(j.user&&!acc.noDurSeen){const ps=j.user.premium_status,pro=j.user.is_premium===true||(ps&&ps!=='not_premium');acc.noDur=!pro}
   ['projects','sections','items','reminders','notes'].forEach(k=>{
     (j[k]||[]).forEach(o=>{if(k==='items')doneEvNote(acc,o);if(o.is_deleted||(k!=='items'&&k!=='reminders'&&k!=='notes'&&o.is_archived))acc.raw[k].delete(o.id);else acc.raw[k].set(o.id,o)});
   });
@@ -712,9 +713,9 @@ function tdBuildInner(){TD.buildError='';
       if(list&&hiddenB.has(list.board))return;     // hidden board: its tasks stay out of every view
       const rs=remSplit(x.notes);
       const task={kind:'task',title:x.title,notes:rs.notes,priority:x.priority,labels:x.labels,parentId:x.parentId||'',order:x.order,done:x.done,
-        projectId:list?'b:'+list.board:'',sectionId:list?ai+'|'+x.listKey:'',day:'',deadline:x.deadline,est:x.dur||60,restricted:x.restricted,acc:ai};
+        projectId:list?'b:'+list.board:'',sectionId:list?ai+'|'+x.listKey:'',day:'',deadline:x.deadline,est:(x.durDefault&&rs.mins?rs.mins:x.dur||rs.mins||60),restricted:x.restricted,acc:ai};
       if(x.time==null){task.day=x.day;if(x.repeat)task.recur=x.repeat;const dd=rs.days||x.days;if(dd>1)task.days=dd}
-      else if(x.day){const ses={kind:'session',taskId:t.id,date:x.day,start:x.time,dur:x.dur||60,done:false,remind:10};if(x.repeat)ses.repeat=x.repeat;m.set('s:'+t.id,ses)}
+      else if(x.day){const ses={kind:'session',taskId:t.id,date:x.day,start:x.time,dur:(x.durDefault&&rs.mins?rs.mins:x.dur||rs.mins||60),done:false,remind:10};if(x.repeat)ses.repeat=x.repeat;m.set('s:'+t.id,ses)}
       if(rs.reminders)task.reminders=rs.reminders;
       m.set(t.id,task);TD.taskAcc.set(t.id,ai);
     });
@@ -729,7 +730,7 @@ function tdBuildInner(){TD.buildError='';
     const task={kind:'task',title:x.title,notes:rs.notes,priority:x.priority,labels:x.labels,parentId:'',order:x.order,done:true,doneEvent:true,
       projectId:list?'b:'+list.board:'',sectionId:list?d.ai+'|'+x.listKey:'',day:'',deadline:'',est:x.dur||60,restricted:true,acc:d.ai};
     if(x.time==null){task.day=x.day;const dd=rs.days||x.days;if(dd>1)task.days=dd}
-    else if(x.day)m.set('s:'+id,{kind:'session',taskId:id,date:x.day,start:x.time,dur:x.dur||60,done:true,remind:-1});
+    else if(x.day)m.set('s:'+id,{kind:'session',taskId:id,date:x.day,start:x.time,dur:(x.durDefault&&rs.mins?rs.mins:x.dur||rs.mins||60),done:true,remind:-1});
     if(task.day||m.has('s:'+id)){m.set(id,task);TD.taskAcc.set(id,d.ai)}
   });
   m.forEach((x,k)=>{if(x.kind!=='session')return;const t=m.get(x.taskId),rel=((t&&t.reminders)||[]).filter(r=>r.min!=null).map(r=>r.min);x.remind=rel.length?Math.min(...rel):-1});
@@ -762,7 +763,8 @@ function tdTaskPair(id){
   const t=items.get(id),ai=tdAccOfTask(id,t),S=TD.structs[ai],acc=TD.accounts[ai],P=window.PPMap;
   const r=acc&&acc.raw.items.get(id),before=r?P.fromTodoist(r,S):null;
   if(!t)return {ai:ai,before:before,after:null};
-  const a=Object.assign({},before||{repeatEditable:true,repeatString:'',durDefault:false,days:1},{id:id,title:t.title,notes:remJoin(t.notes,Array.isArray(t.reminders)?t.reminders:null,!items.get('s:'+id)&&t.day&&(t.days||1)>1?t.days:null),priority:t.priority||4,labels:t.labels||[],parentId:t.parentId||'',done:!!t.done,order:t.order});
+  const a=Object.assign({},before||{repeatEditable:true,repeatString:'',durDefault:false,days:1},{id:id,title:t.title,notes:remJoin(t.notes,Array.isArray(t.reminders)?t.reminders:null,!items.get('s:'+id)&&t.day&&(t.days||1)>1?t.days:null,
+      acc&&acc.noDur&&items.get('s:'+id)&&items.get('s:'+id).dur!==60?items.get('s:'+id).dur:null),priority:t.priority||4,labels:t.labels||[],parentId:t.parentId||'',done:!!t.done,order:t.order});
   let lk=listOfKey(t.sectionId);
   if(!lk&&t.projectId){const b=items.get(t.projectId);const first=b&&(b.sections||[]).find(x=>accOfKey(x.id)===ai);if(first)lk=listOfKey(first.id)}
   if(lk&&accOfKey(t.sectionId)!=null&&accOfKey(t.sectionId)!==ai)return {ai:ai,before:before,after:a,crossAccount:true};
@@ -771,6 +773,7 @@ function tdTaskPair(id){
   if(ses){a.day=ses.date;a.time=ses.start;a.dur=ses.dur;a.repeat=ses.repeat||null;a.days=1;a.durDefault=!!(before&&before.durDefault&&before.dur===ses.dur&&before.time!=null)}
   else{a.day=t.day||'';a.time=null;a.dur=null;a.durDefault=false;a.repeat=t.recur||null;a.days=t.days||1}
   if(before&&JSON.stringify(a.repeat)===JSON.stringify(before.repeat))a.repeat=before.repeat;
+  if(ses&&acc&&acc.noDur){a.durDefault=true;a.dur=before&&before.time!=null?before.dur:60}   // no durations on this account: the description carries it
   return {ai:ai,before:before,after:a};
 }
 function tdFlushDirty(){
@@ -846,22 +849,16 @@ async function tdFlushQueue(){
 }
 // Todoist answers a save with the task as it kept it. If a duration we sent is missing there, send it once more on its own;
 // if it still doesn't stick, say so, so a 3-hour block never quietly turns into 1 hour.
-TD.durRetry=new Set();
+// If Todoist didn't keep a duration we sent (free plan), the account stores durations in the description from now on.
 function tdCheckDur(job,acc,j){
-  const fix=[],ok=j.sync_status||{};
+  const ok=j.sync_status||{},redo=[];
   job.cmds.forEach(c=>{
     const a=c.args,d=a&&a.duration;if(!d||d.unit!=='minute'||(c.type!=='item_add'&&c.type!=='item_update')||ok[c.uuid]!=='ok')return;
     const rid=c.type==='item_add'?(TD.tempMap[c.temp_id]||c.temp_id):a.id,it=acc.raw.items.get(rid);
     if(!it||(it.duration&&it.duration.unit==='minute'&&it.duration.amount===d.amount))return;
-    const name=plainText(it.content||'').slice(0,60);
-    if(TD.durRetry.has(rid)){TD.durRetry.delete(rid);toast('Todoist didn\u2019t keep the duration of \u201c'+name+'\u201d ('+durText(d.amount)+'). It shows as 1 h for now.');console.warn('Duration not kept',rid,d,it.duration,it.due);return}
-    TD.durRetry.add(rid);
-    const args={id:rid,duration:{amount:d.amount,unit:'minute'}};
-    if(it.due&&it.due.date&&!it.due.is_recurring)args.due={date:it.due.date};
-    fix.push({type:'item_update',uuid:tdUuid(),args:args});
+    acc.noDur=true;acc.noDurSeen=true;redo.push(rid);
   });
-  if(fix.length)TD.queue.push({ai:job.ai,email:job.email,cmds:fix});
-  else job.cmds.forEach(c=>{const a=c.args;if(a&&a.duration){const rid=c.type==='item_add'?(TD.tempMap[c.temp_id]||c.temp_id):a.id;TD.durRetry.delete(rid)}});
+  if(redo.length)setTimeout(()=>redo.forEach(id=>{if(items.has(id))tdMarkDirty(id)}),300);
 }
 // Settings live in the NOTES Config list (POOL project) of one account, one task per setting: see TD.setAi.
 // Values written but not yet echoed back by Todoist are kept in TD.setPend, so a sync in between doesn't undo them.
@@ -1625,7 +1622,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-08 18:52'.startsWith('__')?'':'2026-12-08 18:52';
+const PPVER='2026-12-09 09:36'.startsWith('__')?'':'2026-12-09 09:36';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -1737,7 +1734,7 @@ function remEncode(list){
 // The last lines of a Todoist description can hold what Todoist itself can't keep:
 // "↔ 3 days" (length of a multi-day task; Todoist allows at most 24 hours) and "⏰ 10m, 1h" (reminders).
 function remSplit(desc){
-  const s=String(desc||''),lines=s.split('\n');let i=lines.length-1,reminders=null,days=null,found=false;
+  const s=String(desc||''),lines=s.split('\n');let i=lines.length-1,reminders=null,days=null,mins=null,found=false;
   for(;;){
     while(i>=0&&!lines[i].trim())i--;
     if(i<0)break;
@@ -1751,14 +1748,16 @@ function remSplit(desc){
       i--;found=true;continue;
     }
     if(days==null&&(m=L.match(/^\u2194\uFE0F?\s*(\d+)\s*days?$/i))){days=Number(m[1]);i--;found=true;continue}
+    if(mins==null&&(m=L.match(/^\u2194\uFE0F?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*min)?$/i))&&(m[1]||m[2])){mins=Number(m[1]||0)*60+Number(m[2]||0);i--;found=true;continue}
     break;
   }
-  if(!found)return {notes:s,reminders:null,days:null};
-  return {notes:lines.slice(0,i+1).join('\n').replace(/\s+$/,''),reminders:reminders,days:days};
+  if(!found)return {notes:s,reminders:null,days:null,mins:null};
+  return {notes:lines.slice(0,i+1).join('\n').replace(/\s+$/,''),reminders:reminders,days:days,mins:mins};
 }
-function remJoin(notes,list,days){
+function remJoin(notes,list,days,mins){
   const code=remEncode(list),meta=[];
   if(days>1)meta.push('\u2194 '+days+' days');
+  else if(mins>0)meta.push('\u2194 '+(mins>=60?Math.floor(mins/60)+'h'+(mins%60?' ':''):'')+(mins%60?mins%60+' min':''));
   if(code)meta.push('\u23F0 '+code);
   if(!meta.length)return String(notes||'');
   const n=String(notes||'').replace(/\s+$/,'');return (n?n+'\n\n':'')+meta.join('\n');

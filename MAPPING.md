@@ -116,6 +116,7 @@ These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but
 - Events never move by themselves: "Reschedule" for overdue tasks and the rules for overdue tasks leave them alone.
 - A completed event stays on the calendar, faded and struck through; it leaves the lists.
 - Todoist keeps at most 24 hours of length, so a multi-day duration is kept as a last line in the description: `↔ 3 days`.
+- Task durations are a Todoist Pro feature. On a free account Todoist drops them, so a time block's length (other than 1 h) is kept the same way: `↔ 1h 30 min`. Pro accounts keep Todoist's own duration and get no extra line. If Todoist drops a duration on an account it reports as Pro, the app switches that account to the description line.
 - In the calendar each type has its colour: ev purple, evS mustard-khaki, evC red (as P1), evH brown. A priority (P1–P3) replaces it. Lists are not coloured.
 - In the calendar row and month view, events come before tasks, in the order evH, ev, evS, evC (all-day before timed, then by time). Tasks follow, by priority.
 - Clicking an empty spot in the month view or the calendar row adds an event on that day; you must pick its type. Every task with an event label is moved into `CALENDAR <Type>` (Ev, EvS, EvC, EvH) automatically, and a task has one event type: choosing another replaces it, and its colour and list follow.
