@@ -1,0 +1,38 @@
+package io.github.gasrnd.poolplan
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.graphics.Color
+import java.text.DateFormat
+import java.util.Date
+
+object Widgets {
+    /** Redraw every widget from the latest picture. */
+    fun refreshAll(c: Context) {
+        val m = AppWidgetManager.getInstance(c)
+        val ids = m.getAppWidgetIds(ComponentName(c, ListWidget::class.java))
+        ids.forEach { ListWidget.update(c, m, it) }
+        if (ids.isNotEmpty()) {
+            @Suppress("DEPRECATION")
+            m.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
+        }
+    }
+
+    /** The same colours as the page: priority 1–3 first, then the event type, else grey. */
+    fun color(pr: Int, ev: Int): Int = when {
+        pr == 1 -> Color.parseColor("#D1453B")
+        pr == 2 -> Color.parseColor("#EB8909")
+        pr == 3 -> Color.parseColor("#246FE0")
+        ev == 1 -> Color.parseColor("#8A4FD3")
+        ev == 2 -> Color.parseColor("#A08A2E")
+        ev == 3 -> Color.parseColor("#D1453B")
+        ev == 4 -> Color.parseColor("#8A5A33")
+        else -> Color.parseColor("#8D97A3")
+    }
+
+    fun updatedText(c: Context): String {
+        val at = Store.snapAt(c)
+        return if (at == 0L) "" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
+    }
+}

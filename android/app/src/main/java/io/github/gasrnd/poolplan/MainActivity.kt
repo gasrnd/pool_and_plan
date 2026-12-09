@@ -1,6 +1,7 @@
 package io.github.gasrnd.poolplan
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -11,6 +12,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONObject
 
 /**
  * Pool & Plan for Android: a window onto the live website, so every update to the site reaches the app
@@ -23,7 +25,29 @@ class MainActivity : Activity() {
         const val HOST = "gasrnd.github.io"
         const val BASE = "/pool_and_plan"
         const val START = "https://$HOST$BASE/?app=1"
+        const val SNAPSHOT = "https://$HOST$BASE/?snapshot=1"
         private const val PICK_FILES = 7
+
+        /** True while the app is on screen: it keeps the widgets' picture fresh itself. */
+        @Volatile var onScreen = false
+
+        /** Opens the app on a task, a list or a day (used by the widgets). */
+        fun openIntent(c: Context, kind: String, id: String): Intent =
+            Intent(c, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("open", kind).putExtra("id", id)
+    }
+
+    private var pageReady = false
+    private var pendingJs: String? = null
+
+    /** A widget tap asks for a task, a list or a day: hand it to the page (now, or once it has loaded). */
+    private fun handle(i: Intent?) {
+        val kind = i?.getStringExtra("open") ?: return
+        val id = i.getStringExtra("id") ?: return
+        i.removeExtra("open")
+        val js = "window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + ")"
+        if (pageReady) web.evaluateJavascript(js, null) else pendingJs = js
     }
 
     private lateinit var web: WebView
@@ -56,12 +80,17 @@ class MainActivity : Activity() {
             // lets the site know it runs inside the app (for the widgets later)
             userAgentString = "$userAgentString PoolPlanAndroid/${BuildConfig.VERSION_NAME}"
         }
+        web.addJavascriptInterface(PPBridge(applicationContext), "PPAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 if (isOwn(request.url)) return false
                 openOutside(request.url)
                 return true
+            }
+            override fun onPageFinished(view: WebView, url: String?) {
+                pageReady = true
+                pendingJs?.let { view.evaluateJavascript(it, null); pendingJs = null }
             }
         }
 
@@ -101,6 +130,22 @@ class MainActivity : Activity() {
         }
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(START)
+        handle(intent)
+        Refresh.schedule(this)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handle(intent)
+    }
+
+    override fun onResume() { super.onResume(); onScreen = true }
+
+    override fun onPause() {
+        onScreen = false
+        Widgets.refreshAll(applicationContext)
+        super.onPause()
     }
 
     @Deprecated("Deprecated in Java")

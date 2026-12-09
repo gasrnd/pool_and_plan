@@ -1347,10 +1347,74 @@ function spanDays(){return st.span==='day'?1:st.span==='week'?7:Number(st.span)|
 function visDays(){if(st.span==='week'){const m=monday(st.anchor);return [0,1,2,3,4,5,6].map(i=>addDays(m,i))}return Array.from({length:spanDays()},(_,i)=>addDays(st.anchor,i))}
 const sortKey=()=>st.proj===''?'inbox':String(st.proj).replace('@','v_');
 function boardSort(){const pf=items.get('prefs');return (pf&&pf.sort&&pf.sort[sortKey()])||'manual'}
+
+/* ---------- Android widgets ----------
+   Inside the Android app (window.PPAndroid), Pool & Plan hands the widgets a ready-made picture of its lists, worked out
+   with the same rules as the page (archive, durations, order, hidden boards…); the widgets only draw it.
+   ?snapshot=1 is the app refreshing the widgets in the background: sync, hand over the picture, say done. */
+const ANDROID=typeof window.PPAndroid==='object'&&!!window.PPAndroid,SNAPMODE=new URLSearchParams(location.search).get('snapshot')==='1';
+let snapTimer=0,snapLast='';
+function snapItem(id,t,day){
+  const today=tdy();let meta='';
+  if(day){const s=sessionsOf(id).map(e=>e[1]).find(x=>occursOn(x,day));if(s)meta=hm(s.start)+(s.dur&&s.dur!==60?' · '+durText(s.dur):'')}
+  else{const nb=nextBlock(id),miss=nb?null:missedBlock(id);
+    if(nb)meta=(nb.k===today?'':dayLabel(nb.k)+' ')+hm(nb.s);
+    else if(miss)meta=dayLabel(miss.date)+' '+hm(miss.start);
+    else if(t.day&&t.day!==today)meta=dayLabel(t.day)}
+  if(day==='late'){const nb=missedBlock(id);meta=nb?dayLabel(nb.date)+' '+hm(nb.start):t.day?dayLabel(t.day):t.deadline?dayLabel(t.deadline):''}
+  return {id:id,t:plainText(t.title).slice(0,160),pr:t.priority||4,ec:evCat(t),m:meta};
+}
+function snapLists(){
+  const save={proj:st.proj,sort:st.sort,showDone:st.showDone,unsched:st.unsched,upFocus:st.upFocus},all=byKind('task'),out=[];
+  const hid=new Set(TD.layout&&TD.layout.hidden||[]);
+  const views=[['@today','Today'],['@days','Upcoming']].concat(byKind('project').sort(byOrder).filter(([id,p])=>!hid.has(p.name)).map(([id,p])=>[id,p.name]));
+  try{
+    st.showDone=false;st.unsched=false;st.upFocus=null;
+    views.forEach(([k,name])=>{
+      st.proj=k;st.sort=boardSort();
+      let lanes=lanesDef();if(k==='@days')lanes=lanes.slice(0,9);   // overdue and the next 8 days
+      const groups=[];let n=0;
+      lanes.forEach(l=>{
+        const list=laneTasks(l,all).filter(e=>!isDone(e[1]));
+        if((l.optional||(k==='@days'&&l.id!==tdy()))&&!list.length)return;
+        const day=l.id==='late'?'late':(l.type==='day'&&/^\d{4}-/.test(l.id)?l.id:'');
+        const its=list.slice(0,80).map(([id,t])=>snapItem(id,t,day));n+=its.length;
+        groups.push({name:plainText(l.name),late:l.id==='late',items:its});
+      });
+      out.push({key:k,name:name,count:n,groups:groups});
+    });
+  }finally{Object.assign(st,save)}
+  return out;
+}
+function androidSnap(force){
+  if(!ANDROID||!TD.on||!loaded)return false;
+  let j;try{j=JSON.stringify({v:1,today:tdy(),lists:snapLists()})}catch(e){console.warn('Widget picture',e);return false}
+  if(force||j!==snapLast){snapLast=j;try{window.PPAndroid.setSnapshot(j)}catch(e){}}
+  return true;
+}
+function androidSnapSoon(){if(!ANDROID)return;clearTimeout(snapTimer);snapTimer=setTimeout(androidSnap,1200)}
+if(ANDROID&&SNAPMODE){
+  const t0=Date.now(),w=setInterval(()=>{
+    const synced=TD.accounts.length&&TD.accounts.every(a=>a.lastOk>=t0);
+    if((loaded&&synced)||(!TD.accounts.length&&Date.now()-t0>3000)||Date.now()-t0>75000){
+      clearInterval(w);setTimeout(()=>{androidSnap(true);try{window.PPAndroid.snapshotDone()}catch(e){}},1500);
+    }
+  },500);
+}
+// the app opens a task, a list or a day when a widget is tapped
+window.ppOpen=(kind,id)=>{
+  const go=()=>{
+    if(kind==='task'&&items.has(id))openTask(id);
+    else if(kind==='list'){st.proj=id;st.view=id.charAt(0)==='@'?'plan':'board';saveUi();render()}
+    else if(kind==='day'&&/^\d{4}-\d\d-\d\d$/.test(id)){st.view='plan';focusDay(id)}
+  };
+  if(loaded)go();else{const w=setInterval(()=>{if(loaded){clearInterval(w);go()}},300)}
+};
 function render(){if(drag&&drag.moved){pendingRender=true;return}
   try{TD.renderError='';st.sort=boardSort();renderTop();renderRail();renderIndex();renderBoard();renderCal();renderZones();renderAlerts()}
   catch(e){TD.renderError=(e&&e.message)||String(e);console.error('Pool & Plan could not draw the page',e)}
   try{renderStrip()}catch(e){}
+  androidSnapSoon();
 }
 function renderTop(){
   const a0=new Date(st.anchor);let t;
@@ -1760,7 +1824,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-09 09:59'.startsWith('__')?'':'2026-12-09 09:59';
+const PPVER='2026-12-09 12:43'.startsWith('__')?'':'2026-12-09 12:43';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
