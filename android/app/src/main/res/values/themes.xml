@@ -1,0 +1,11 @@
+<resources>
+    <color name="pp_bg">#E8EBF0</color>
+    <color name="pp_icon_bg">#0B7A85</color>
+    <style name="PoolPlan" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/pp_bg</item>
+        <item name="android:statusBarColor">@color/pp_bg</item>
+        <item name="android:navigationBarColor">@color/pp_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

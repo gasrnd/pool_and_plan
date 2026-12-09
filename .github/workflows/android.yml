@@ -1,0 +1,57 @@
+# Builds the Pool & Plan Android app and publishes it as a GitHub release ("android-<n>"),
+# which Obtainium on the phone picks up as an update. Runs when the Android part changes.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      # Without the signing key the app is still built (to check it compiles) but not published.
+      - name: Signing key (from the repository's secrets)
+        id: key
+        env:
+          KS: ${{ secrets.PP_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS" ]; then echo "::notice::No signing key yet (secret PP_KEYSTORE_B64): building without publishing"; echo "signed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/pp.jks"
+          echo "PP_KEYSTORE=$RUNNER_TEMP/pp.jks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        env:
+          PP_KEYSTORE_PASSWORD: ${{ secrets.PP_KEYSTORE_PASSWORD }}
+          PP_KEY_ALIAS: ${{ secrets.PP_KEY_ALIAS }}
+          PP_KEY_PASSWORD: ${{ secrets.PP_KEY_PASSWORD }}
+        run: gradle -p android assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
+
+      - name: Name the APK
+        if: steps.key.outputs.signed == 'true'
+        run: cp android/app/build/outputs/apk/release/app-release.apk PoolPlan.apk
+
+      - uses: softprops/action-gh-release@v2
+        if: steps.key.outputs.signed == 'true'
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Pool & Plan for Android 1.0.${{ github.run_number }}
+          body: Install or update with Obtainium, or download PoolPlan.apk below.
+          files: PoolPlan.apk
