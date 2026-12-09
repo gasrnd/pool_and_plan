@@ -20,15 +20,15 @@ object Widgets {
         m.getAppWidgetIds(ComponentName(c, CalWidget::class.java)).forEach { CalWidget.update(c, m, it) }
     }
 
-    /** The same colours as the page: priority 1–3 first, then the event type, else grey. */
+    /** The same colours as the page: P1 first, then the event type (events keep it for P2–P4), then P2/P3, else grey. */
     fun color(pr: Int, ev: Int): Int = when {
         pr == 1 -> Color.parseColor("#D1453B")
-        pr == 2 -> Color.parseColor("#EB8909")
-        pr == 3 -> Color.parseColor("#246FE0")
         ev == 1 -> Color.parseColor("#8A4FD3")
         ev == 2 -> Color.parseColor("#A08A2E")
         ev == 3 -> Color.parseColor("#D1453B")
         ev == 4 -> Color.parseColor("#8A5A33")
+        pr == 2 -> Color.parseColor("#EB8909")
+        pr == 3 -> Color.parseColor("#246FE0")
         else -> Color.parseColor("#8D97A3")
     }
 

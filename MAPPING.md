@@ -133,6 +133,6 @@ These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but
 
 - P2 = morning, P3 = afternoon, P4 = not placed. P1 is the only priority chosen by hand and is never changed.
 - When a task's placement changes (a block is added, moved or removed, or a date is set without a time), Pool & Plan sets its priority: a block starting before 14:00 → P2, from 14:00 → P3, a date without a time or no date → P4.
-- Timed events follow the same rule; all-day and multi-day events keep the colour of their type.
+- Events are left out: they keep the colour of their type (ev, evS, evC, evH) unless they are P1.
 - Applied once to every task with a date (remembered as the `Auto priority` setting in NOTES Config); tasks without a date were left as they were.
 
