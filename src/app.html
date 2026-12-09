@@ -1371,7 +1371,10 @@ function snapLists(){
 }
 // the calendar widget: the next 7 days, with the event bars on top (as in the Calendar row) and the time blocks of each day
 function snapDays(){
-  const keys=[];for(let i=0;i<7;i++)keys.push(ymd(addDays(new Date(),i)));
+  // the whole month grid (Mondays to Sundays) and at least the next 7 days: enough for the 1/3/5-day, week and month views
+  const now=new Date(),first=new Date(now.getFullYear(),now.getMonth(),1),last=new Date(now.getFullYear(),now.getMonth()+1,0);
+  const from=monday(first),gridEnd=addDays(monday(last),6),wk=addDays(now,6),to=gridEnd>wk?gridEnd:wk;
+  const keys=[];for(let d=new Date(from);ymd(d)<=ymd(to);d=addDays(d,1))keys.push(ymd(d));
   doneEvWanted(keys[0],keys[keys.length-1]);
   const bars=untimedEvents(keys).map(b=>({id:b.id,t:plainText(b.t.title).slice(0,80),a:b.a,b:b.b,cs:!!b.cs,ec:evCat(b.t),pr:b.t.priority||4,done:isDone(b.t)}));
   const days=keys.map(k=>{
@@ -1381,9 +1384,12 @@ function snapDays(){
       bl.push({id:x.taskId,t:plainText(t.title).slice(0,80),s:hm(x.start),e:hm(Math.min(1440,x.start+(x.dur||60))),pr:t.priority||4,ec:evCat(t),done:isDone(t)||sesDone(x,k)});
     });
     bl.sort((x,y)=>x.s.localeCompare(y.s)||x.pr-y.pr);
-    return {k:k,label:pdate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}),blocks:bl.slice(0,24)};
+    // the Routine zones of that weekday, as minute ranges
+    const zs=[],g=items.get('zonegrid'),a=g&&g.days&&g.days[wd(pdate(k))];
+    if(a)for(let i=0;i<SLOTS;){const z=a[i],zo=zoneOf(z);let j=i+1;while(j<SLOTS&&a[j]===z)j++;if(zo)zs.push({s:S0+i*30,e:S0+j*30,n:zo.name,c:zo.color||0});i=j}
+    return {k:k,label:pdate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}),blocks:bl.slice(0,16),zones:zs};
   });
-  return {keys:keys,bars:bars,days:days};
+  return {keys:keys,bars:bars,days:days,s0:S0,e0:E0};
 }
 function androidSnap(force){
   if(!ANDROID||!TD.on||!loaded)return false;

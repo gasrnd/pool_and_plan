@@ -3,4 +3,5 @@
     <color name="w_text">#E7ECF2</color>
     <color name="w_mute">#93A0AE</color>
     <color name="w_line">#2A3542</color>
+    <color name="w_accent">#4FC3CC</color>
 </resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+    android:orientation="horizontal" android:paddingTop="1dp">
+    <LinearLayout android:id="@+id/mc0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+    <LinearLayout android:id="@+id/mc6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+        android:orientation="vertical" android:paddingStart="1dp" android:paddingEnd="1dp" />
+</LinearLayout>

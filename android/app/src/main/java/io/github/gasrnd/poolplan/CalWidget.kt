@@ -6,15 +6,21 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
+import org.json.JSONArray
 import org.json.JSONObject
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.format.TextStyle
 import java.util.Locale
 
-/** Home-screen calendar: 1, 3 or 5 days by width; trips and all-day events as bars on top, time blocks below. */
+/**
+ * Home-screen calendar with its own view buttons: 1, 3 or 5 days, the week (Monday–Sunday) or the month.
+ * Day views: trips and all-day events as bars on top, time blocks below. Month: each day lists its events, then its blocks.
+ */
 class CalWidget : AppWidgetProvider() {
 
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) {
@@ -24,122 +30,215 @@ class CalWidget : AppWidgetProvider() {
 
     override fun onEnabled(c: Context) = Refresh.schedule(c)
 
+    override fun onDeleted(c: Context, ids: IntArray) = ids.forEach { Store.forget(c, it) }
+
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, options: Bundle) = update(c, m, id)
 
     override fun onReceive(c: Context, intent: Intent) {
         super.onReceive(c, intent)
-        if (intent.action == ACTION_REFRESH) Refresh.now(c)
+        when (intent.action) {
+            ACTION_REFRESH -> Refresh.now(c)
+            ACTION_MODE -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+                val mode = intent.getStringExtra("mode") ?: return
+                if (id < 0) return
+                Store.setCalMode(c, id, mode)
+                update(c, AppWidgetManager.getInstance(c), id)
+            }
+        }
     }
 
     companion object {
         const val ACTION_REFRESH = "io.github.gasrnd.poolplan.CAL_REFRESH"
-        private val COLS = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4)
-        private val LABELS = intArrayOf(R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4)
-        private val CELLS = intArrayOf(R.id.b0, R.id.b1, R.id.b2, R.id.b3, R.id.b4)
+        const val ACTION_MODE = "io.github.gasrnd.poolplan.CAL_MODE"
+        private val MODES = listOf("1" to R.id.m1, "3" to R.id.m3, "5" to R.id.m5, "w" to R.id.mw, "m" to R.id.mm)
+        private val COLS = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6)
+        private val LABELS = intArrayOf(R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6)
+        private val CELLS = intArrayOf(R.id.b0, R.id.b1, R.id.b2, R.id.b3, R.id.b4, R.id.b5, R.id.b6)
+        private val MCELLS = intArrayOf(R.id.mc0, R.id.mc1, R.id.mc2, R.id.mc3, R.id.mc4, R.id.mc5, R.id.mc6)
+        private const val IMM = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         private fun tint(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
+        private fun open(c: Context, code: Int, kind: String, id: String) =
+            PendingIntent.getActivity(c, code, MainActivity.openIntent(c, kind, id), IMM)
 
         fun update(c: Context, m: AppWidgetManager, id: Int) {
             val o = m.getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
-            val n = when { w < 200 -> 1; w < 330 -> 3; else -> 5 }
-
-            val rv = RemoteViews(c.packageName, R.layout.widget_cal)
-            rv.setTextViewText(R.id.cal_updated, Widgets.updatedText(c))
-            rv.setOnClickPendingIntent(R.id.cal_refresh, PendingIntent.getBroadcast(c, 300000 + id,
-                Intent(c, CalWidget::class.java).setAction(ACTION_REFRESH), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            rv.removeAllViews(R.id.cal_bars)
-            COLS.forEach { rv.removeAllViews(it) }
+            val mode = Store.calMode(c, id) ?: when { w < 200 -> "1"; w < 330 -> "3"; else -> "5" }
+            val rv = RemoteViews(c.packageName, if (mode == "m") R.layout.widget_cal_month else R.layout.widget_cal)
+            header(c, rv, id, mode)
 
             val cal: JSONObject? = Store.snapshot(c)?.optJSONObject("cal")
             val keys = cal?.optJSONArray("keys")
             val days = cal?.optJSONArray("days")
-            if (cal == null || keys == null || days == null) {
+            if (cal == null || keys == null || days == null || keys.length() == 0) {
                 rv.setTextViewText(R.id.cal_empty, "Open Pool & Plan once to fill this widget.")
                 rv.setViewVisibility(R.id.cal_empty, View.VISIBLE)
-                for (i in 0 until 5) { rv.setViewVisibility(COLS[i], if (i < n) View.VISIBLE else View.GONE); rv.setViewVisibility(LABELS[i], if (i < n) View.VISIBLE else View.GONE) }
                 m.updateAppWidget(id, rv); return
             }
             rv.setViewVisibility(R.id.cal_empty, View.GONE)
+            val index = HashMap<String, Int>()
+            for (i in 0 until keys.length()) index[keys.getString(i)] = i
+            if (mode == "m") month(c, rv, id, cal, days, index, h) else dayViews(c, rv, id, mode, cal, days, index, w, h)
+            m.updateAppWidget(id, rv)
+        }
 
-            // start at today even if the picture is from an earlier day
-            val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            var off = 0
-            for (i in 0 until keys.length()) if (keys.getString(i) == today) { off = i; break }
-            val shown = minOf(n, keys.length() - off)
+        private fun header(c: Context, rv: RemoteViews, id: Int, mode: String) {
+            MODES.forEachIndexed { i, (md, view) ->
+                val on = md == mode
+                rv.setInt(view, "setBackgroundResource", if (on) R.drawable.w_chip_sel else R.drawable.w_chip_off)
+                rv.setTextColor(view, c.getColor(if (on) R.color.w_accent else R.color.w_mute))
+                val tap = Intent(c, CalWidget::class.java).setAction(ACTION_MODE)
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("mode", md)
+                rv.setOnClickPendingIntent(view, PendingIntent.getBroadcast(c, 700000 + id * 10 + i, tap, IMM))
+            }
+            rv.setOnClickPendingIntent(R.id.cal_refresh, PendingIntent.getBroadcast(c, 300000 + id,
+                Intent(c, CalWidget::class.java).setAction(ACTION_REFRESH), IMM))
+            rv.setTextViewText(R.id.cal_updated, Widgets.updatedText(c))
+            val today = LocalDate.now()
+            rv.setTextViewText(R.id.cal_title,
+                if (mode == "m") today.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() }
+                else "Calendar")
+        }
 
-            for (i in 0 until 5) {
-                val on = i < shown
+        /** 1, 3, 5 days from today, or the week from Monday. */
+        private fun dayViews(c: Context, rv: RemoteViews, id: Int, mode: String, cal: JSONObject, days: JSONArray,
+                             index: Map<String, Int>, w: Int, h: Int) {
+            val today = LocalDate.now()
+            val n = when (mode) { "1" -> 1; "3" -> 3; "5" -> 5; else -> 7 }
+            val first = if (mode == "w") today.with(DayOfWeek.MONDAY) else today
+            val dates = (0 until n).map { first.plusDays(it.toLong()) }
+            val idx = dates.map { index[it.toString()] }      // position in the picture, or null if outside it
+
+            for (i in 0 until 7) {
+                val on = i < n
                 rv.setViewVisibility(COLS[i], if (on) View.VISIBLE else View.GONE)
                 rv.setViewVisibility(LABELS[i], if (on) View.VISIBLE else View.GONE)
+                rv.removeAllViews(COLS[i])
                 if (!on) continue
-                val d = days.getJSONObject(off + i)
-                rv.setTextViewText(LABELS[i], if (off + i == 0 && d.optString("k") == today) "Today" else d.optString("label"))
-                rv.setTextColor(LABELS[i], if (d.optString("k") == today) Color.parseColor("#0B7A85") else c.getColor(R.color.w_mute))
-                rv.setOnClickPendingIntent(COLS[i], PendingIntent.getActivity(c, 400000 + id * 10 + i,
-                    MainActivity.openIntent(c, "day", d.optString("k")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                val d = dates[i]
+                val wd = d.dayOfWeek.getDisplayName(if (n == 7) TextStyle.NARROW else TextStyle.SHORT, Locale.getDefault())
+                rv.setTextViewText(LABELS[i], if (d == today && n < 7) "Today" else "$wd ${d.dayOfMonth}")
+                rv.setTextColor(LABELS[i], c.getColor(if (d == today) R.color.w_accent else R.color.w_mute))
+                rv.setOnClickPendingIntent(COLS[i], open(c, 400000 + id * 10 + i, "day", d.toString()))
             }
 
             // bars: up to 3 rows, each event in the first row where it fits
+            rv.removeAllViews(R.id.cal_bars)
             val bars = cal.optJSONArray("bars")
-            val rows = mutableListOf<IntArray>()   // per row: which bar index fills each shown day (-1 = free)
+            val rows = mutableListOf<IntArray>()
             val barList = mutableListOf<JSONObject>()
-            var hiddenBars = 0
-            if (bars != null) for (bi in 0 until bars.length()) {
+            var hidden = 0
+            val base = idx.firstOrNull() ?: -1
+            if (bars != null && base >= 0) for (bi in 0 until bars.length()) {
                 val b = bars.getJSONObject(bi)
-                val a = maxOf(0, b.optInt("a") - off); val e = minOf(shown - 1, b.optInt("b") - off)
-                if (e < 0 || a > shown - 1 || a > e) continue
+                val a = maxOf(0, b.optInt("a") - base); val e = minOf(n - 1, b.optInt("b") - base)
+                if (e < 0 || a > n - 1 || a > e) continue
                 var row = rows.indexOfFirst { r -> (a..e).all { r[it] == -1 } }
-                if (row < 0) { if (rows.size >= 3) { hiddenBars++; continue }; rows.add(IntArray(5) { -1 }); row = rows.size - 1 }
-                barList.add(b); val idx = barList.size - 1
-                for (k in a..e) rows[row][k] = idx
+                if (row < 0) { if (rows.size >= 3) { hidden++; continue }; rows.add(IntArray(7) { -1 }); row = rows.size - 1 }
+                barList.add(b)
+                for (k in a..e) rows[row][k] = barList.size - 1
             }
-            rows.forEach { r ->
+            rows.forEachIndexed { ri, r ->
                 val bar = RemoteViews(c.packageName, R.layout.widget_cal_bar)
-                for (k in 0 until 5) {
-                    if (k >= shown) { bar.setViewVisibility(CELLS[k], View.GONE); continue }
+                for (k in 0 until 7) {
+                    if (k >= n) { bar.setViewVisibility(CELLS[k], View.GONE); continue }
                     val bi = r[k]
                     if (bi < 0) { bar.setTextViewText(CELLS[k], ""); bar.setInt(CELLS[k], "setBackgroundColor", Color.TRANSPARENT); continue }
                     val b = barList[bi]
                     val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
                     val done = b.optBoolean("done")
-                    bar.setInt(CELLS[k], "setBackgroundColor", tint(col, if (done) 0x22 else 0x44))
+                    bar.setInt(CELLS[k], "setBackgroundColor", tint(col, if (done) 0x30 else 0x60))
                     val first = k == 0 || r[k - 1] != bi
                     bar.setTextViewText(CELLS[k], if (first) b.optString("t") else "")
                     if (done) bar.setTextColor(CELLS[k], c.getColor(R.color.w_mute))
-                    if (first) bar.setOnClickPendingIntent(CELLS[k], PendingIntent.getActivity(c, (500000 + id * 100 + bi * 5 + k),
-                        MainActivity.openIntent(c, "task", b.optString("id")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                    bar.setOnClickPendingIntent(CELLS[k], open(c, 500000 + id * 1000 + ri * 10 + k, "task", b.optString("id")))
                 }
                 rv.addView(R.id.cal_bars, bar)
             }
+            if (hidden > 0) rv.setTextViewText(R.id.cal_updated, "+$hidden events  " + Widgets.updatedText(c))
 
-            // time blocks: as many as fit the height, then "+n"
-            val room = maxOf(2, (h - 70 - rows.size * 22) / 30)
-            for (i in 0 until shown) {
-                val bl = days.getJSONObject(off + i).optJSONArray("blocks") ?: continue
-                val fit = if (bl.length() > room) room - 1 else bl.length()
-                for (j in 0 until fit) {
-                    val b = bl.getJSONObject(j)
-                    val v = RemoteViews(c.packageName, R.layout.widget_cal_block)
-                    val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
-                    val done = b.optBoolean("done")
-                    v.setInt(R.id.blk_bg, "setColorFilter", col)
-                    v.setInt(R.id.blk_bg, "setImageAlpha", if (done) 0x22 else 0x48)
-                    v.setTextViewText(R.id.blk_text, b.optString("s") + " " + b.optString("t"))
-                    if (done) v.setTextColor(R.id.blk_text, c.getColor(R.color.w_mute))
-                    v.setOnClickPendingIntent(R.id.blk, PendingIntent.getActivity(c, 600000 + id * 1000 + i * 100 + j,
-                        MainActivity.openIntent(c, "task", b.optString("id")), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-                    rv.addView(COLS[i], v)
-                }
-                if (bl.length() > fit) {
-                    val more = RemoteViews(c.packageName, R.layout.widget_cal_more)
-                    more.setTextViewText(R.id.more, "+" + (bl.length() - fit))
-                    rv.addView(COLS[i], more)
-                }
+            // the time grid (hours, zones, blocks, now) as one picture under clickable day columns
+            val gridW = w - 14
+            val gridH = h - 80 - rows.size * 22
+            val dayData = idx.map { p -> p?.let { days.getJSONObject(it) } }
+            try {
+                rv.setImageViewBitmap(R.id.cal_grid, GridRenderer.draw(c, gridW, maxOf(60, gridH), dayData, dates,
+                    cal.optInt("s0", 360), cal.optInt("e0", 1380)))
+            } catch (_: Exception) {
             }
-            if (hiddenBars > 0) rv.setTextViewText(R.id.cal_updated, "+$hiddenBars  " + Widgets.updatedText(c))
-            m.updateAppWidget(id, rv)
+        }
+
+        /** The month as a grid of weeks; each day lists its events (trips first) and then its time blocks. */
+        private fun month(c: Context, rv: RemoteViews, id: Int, cal: JSONObject, days: JSONArray, index: Map<String, Int>, h: Int) {
+            val today = LocalDate.now()
+            val firstOfMonth = today.withDayOfMonth(1)
+            val start = firstOfMonth.with(DayOfWeek.MONDAY).let { if (it.isAfter(firstOfMonth)) it.minusWeeks(1) else it }
+            val end = today.withDayOfMonth(today.lengthOfMonth())
+            val weeks = ((end.toEpochDay() - start.toEpochDay()) / 7 + 1).toInt()
+            val room = maxOf(1, ((h - 70) / weeks - 14) / 15)
+
+            // which events cover each day (by position in the picture)
+            val bars = cal.optJSONArray("bars")
+            val byDay = HashMap<Int, MutableList<JSONObject>>()
+            if (bars != null) for (bi in 0 until bars.length()) {
+                val b = bars.getJSONObject(bi)
+                for (k in b.optInt("a")..b.optInt("b")) byDay.getOrPut(k) { mutableListOf() }.add(b)
+            }
+
+            rv.removeAllViews(R.id.month_rows)
+            var cell = 0
+            for (wk in 0 until weeks) {
+                val row = RemoteViews(c.packageName, R.layout.widget_cal_mrow)
+                for (dw in 0 until 7) {
+                    val d = start.plusDays((wk * 7 + dw).toLong())
+                    val cid = MCELLS[dw]
+                    val num = RemoteViews(c.packageName, R.layout.widget_cal_mday)
+                    num.setTextViewText(R.id.mday, d.dayOfMonth.toString())
+                    when {
+                        d == today -> { num.setTextColor(R.id.mday, c.getColor(R.color.w_accent)) }
+                        d.month != today.month -> num.setTextColor(R.id.mday, c.getColor(R.color.w_mute))
+                    }
+                    row.addView(cid, num)
+                    val pos = index[d.toString()]
+                    if (pos != null) {
+                        val evs = byDay[pos] ?: emptyList<JSONObject>()
+                        val bl = days.getJSONObject(pos).optJSONArray("blocks")
+                        val total = evs.size + (bl?.length() ?: 0)
+                        val fit = if (total > room) room - 1 else total
+                        var shown = 0
+                        for (b in evs) {
+                            if (shown >= fit) break
+                            val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
+                            val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
+                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x30 else 0x60))
+                            // the name on the first day and on each Monday; a plain band on the other days
+                            chip.setTextViewText(R.id.mchip, if (pos == b.optInt("a") || dw == 0) b.optString("t") else "")
+                            row.addView(cid, chip); shown++
+                        }
+                        if (bl != null) for (j in 0 until bl.length()) {
+                            if (shown >= fit) break
+                            val b = bl.getJSONObject(j)
+                            val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
+                            val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
+                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x18 else 0x30))
+                            chip.setTextViewText(R.id.mchip, b.optString("s") + " " + b.optString("t"))
+                            row.addView(cid, chip); shown++
+                        }
+                        if (total > fit) {
+                            val more = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
+                            more.setTextViewText(R.id.mchip, "+" + (total - fit))
+                            more.setTextColor(R.id.mchip, c.getColor(R.color.w_mute))
+                            row.addView(cid, more)
+                        }
+                    }
+                    row.setOnClickPendingIntent(cid, open(c, 800000 + id * 100 + cell, "day", d.toString()))
+                    cell++
+                }
+                rv.addView(R.id.month_rows, row)
+            }
         }
     }
 }
