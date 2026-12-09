@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- the widget background: the system colour at 60%, so the wallpaper shows through -->
+<!-- the widget background: the system colour at 45%, so the wallpaper shows through -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="@color/w_bg" android:alpha="0.6" />
+    <item android:color="@color/w_bg" android:alpha="0.45" />
 </selector>
