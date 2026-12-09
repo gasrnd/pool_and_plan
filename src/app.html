@@ -2149,8 +2149,22 @@ const isPersistent=t=>!!t&&(t.labels||[]).some(l=>String(l).toLowerCase()==='per
 function unplanTask(id){
   const t=items.get(id);if(!t)return;
   sessionsOf(id).forEach(([sid])=>items.delete(sid));
-  put(id,Object.assign({},t,{day:'',days:1,recur:null,reminders:[],done:false}));
-  toast('\u201c'+plainText(t.title)+'\u201d is back in its template, without a date.');
+  const title=templateName(id,t);
+  put(id,Object.assign({},t,{title:title,day:'',days:1,recur:null,reminders:[],done:false}));
+  toast('\u201c'+plainText(title)+'\u201d is back in its template, without a date.');
+}
+/* A persistent sub-task going back to its template takes its parent's name and a number: with N persistent sub-tasks
+   they are numbered 1 to N, each number once; its place among them when that number is free, else the first free one. */
+function templateName(id,t){
+  const par=t.parentId&&items.get(t.parentId);if(!par||par.kind!=='task')return t.title;
+  const base=String(par.title||'').trim();if(!base)return t.title;
+  const sibs=byKind('task').filter(([sid,x])=>x.parentId===t.parentId&&isPersistent(x)).sort((a,b)=>(a[1].order||0)-(b[1].order||0));
+  const esc2=base.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp('^'+esc2+' (\\d+)$');
+  const taken=new Set();
+  sibs.forEach(([sid,x])=>{if(sid===id)return;const m=re.exec(String(x.title||'').trim());if(m)taken.add(Number(m[1]))});
+  const pos=Math.max(0,sibs.findIndex(e=>e[0]===id))+1;
+  let n=!taken.has(pos)?pos:1;while(taken.has(n))n++;
+  return base+' '+n;
 }
 function completeTask(id,depth){
   const t=items.get(id);if(!t)return;
