@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/mday" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:paddingStart="3dp" android:textSize="10sp" android:textColor="@color/w_text" />
+    android:paddingStart="3dp" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" />

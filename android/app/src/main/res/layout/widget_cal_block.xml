@@ -4,7 +4,7 @@
     android:paddingBottom="3dp">
     <ImageView android:id="@+id/blk_bg" android:layout_width="match_parent" android:layout_height="match_parent"
         android:src="@drawable/w_round" android:scaleType="fitXY" android:contentDescription="@null" />
-    <TextView android:id="@+id/blk_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/blk_text" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:paddingStart="5dp" android:paddingEnd="3dp" android:paddingTop="3dp" android:paddingBottom="3dp"
         android:textSize="11sp" android:textColor="@color/w_text" android:maxLines="2" android:ellipsize="end" />
 </FrameLayout>

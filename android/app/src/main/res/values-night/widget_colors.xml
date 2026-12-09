@@ -1,7 +1,8 @@
 <resources>
     <color name="w_bg">#182029</color>
     <color name="w_text">#E7ECF2</color>
-    <color name="w_mute">#93A0AE</color>
+    <color name="w_mute">#C9D2DC</color>
     <color name="w_line">#2A3542</color>
     <color name="w_accent">#4FC3CC</color>
+    <color name="w_shadow">#B3000000</color>
 </resources>

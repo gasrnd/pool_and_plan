@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.TypedValue
@@ -43,6 +44,7 @@ object GridRenderer {
         val mute = c.getColor(R.color.w_mute)
         val line = c.getColor(R.color.w_line)
         val accent = c.getColor(R.color.w_accent)
+        val halo = c.getColor(R.color.w_shadow)
         val n = dates.size
         val narrow = n >= 7
 
@@ -70,12 +72,12 @@ object GridRenderer {
 
         // hour lines and labels
         val step = if (60 * ppm < 13 * dp) 120 else 60
-        tp.textSize = sp(8.5f); tp.color = mute
+        tp.textSize = sp(9.5f); tp.color = mute; tp.setShadowLayer(3 * dp, 0f, 0f, halo)
         p.strokeWidth = maxOf(1f, dp * 0.6f)
         var m = (lo + 59) / 60 * 60
         while (m <= hi) {
             val yy = y(m)
-            p.color = a(line, 0x70); cv.drawLine(gut, yy, w.toFloat(), yy, p)
+            p.color = a(line, 0x90); cv.drawLine(gut, yy, w.toFloat(), yy, p)
             if ((m - lo) % step == 0 || step == 60) {
                 val label = (m / 60).toString()
                 if (m < hi) cv.drawText(label, gut - 4 * dp - tp.measureText(label), minOf(h.toFloat() - 2 * dp, yy + tp.textSize * 0.95f), tp)
@@ -99,7 +101,7 @@ object GridRenderer {
                     if (r.height() <= 0) continue
                     p.color = a(zc, if (night) 0x2A else 0x22); cv.drawRect(r, p)
                     if (r.height() > 11 * dp && !narrow) {
-                        tp.textSize = sp(8f); tp.color = a(zc, 0xC0)
+                        tp.textSize = sp(9f); tp.color = a(zc, 0xF0)
                         val t = TextUtils.ellipsize(o.optString("n"), tp, r.width() - 4 * dp, TextUtils.TruncateAt.END).toString()
                         cv.drawText(t, r.left + 3 * dp, r.top + tp.textSize + 1 * dp, tp)
                     }
@@ -127,25 +129,27 @@ object GridRenderer {
                 if (b.e <= lo || b.s >= hi) continue
                 val lw = (x1 - x0) / b.lanes
                 val r = RectF(x0 + b.lane * lw, y(maxOf(lo, b.s)) + 0.5f * dp, x0 + (b.lane + 1) * lw - 1 * dp, y(minOf(hi, b.e)) - 0.5f * dp)
-                p.color = a(b.color, if (b.done) 0x28 else 0x5C)
+                tp.clearShadowLayer()
+                p.color = a(b.color, if (b.done) 0x3A else 0xA8)
                 cv.drawRoundRect(r, 4 * dp, 4 * dp, p)
                 p.color = a(b.color, if (b.done) 0x60 else 0xFF)
-                cv.drawRect(r.left, r.top + 1 * dp, r.left + 2 * dp, r.bottom - 1 * dp, p)
-                tp.textSize = sp(if (narrow) 8.5f else 10f)
+                cv.drawRect(r.left, r.top + 1 * dp, r.left + 3 * dp, r.bottom - 1 * dp, p)
+                tp.textSize = sp(if (narrow) 9.5f else 11.5f)
+                tp.typeface = Typeface.DEFAULT_BOLD
                 tp.color = if (b.done) mute else textCol
                 tp.isStrikeThruText = b.done
                 val room = r.width() - 5 * dp
                 if (room > 6 * dp && r.height() > tp.textSize * 0.9f) {
                     val t = TextUtils.ellipsize(b.title, tp, room, TextUtils.TruncateAt.END).toString()
                     cv.save(); cv.clipRect(r)
-                    cv.drawText(t, r.left + 4 * dp, r.top + tp.textSize + 0.5f * dp, tp)
+                    cv.drawText(t, r.left + 5 * dp, r.top + tp.textSize + 0.5f * dp, tp)
                     if (!narrow && r.height() > tp.textSize * 2.3f) {
-                        tp.textSize = sp(8.5f); tp.color = mute; tp.isStrikeThruText = false
-                        cv.drawText(b.time, r.left + 4 * dp, r.top + sp(10f) + tp.textSize + 2 * dp, tp)
+                        tp.textSize = sp(9.5f); tp.color = textCol; tp.typeface = Typeface.DEFAULT; tp.isStrikeThruText = false
+                        cv.drawText(b.time, r.left + 5 * dp, r.top + sp(11.5f) + tp.textSize + 2 * dp, tp)
                     }
                     cv.restore()
                 }
-                tp.isStrikeThruText = false
+                tp.isStrikeThruText = false; tp.typeface = Typeface.DEFAULT
             }
         }
 
@@ -153,7 +157,7 @@ object GridRenderer {
         val nowM = LocalTime.now().let { it.hour * 60 + it.minute }
         val ti = dates.indexOf(today)
         if (ti >= 0 && nowM in lo..hi) {
-            p.color = accent; p.strokeWidth = 1.5f * dp
+            p.color = accent; p.strokeWidth = 2f * dp
             val yy = y(nowM)
             cv.drawLine(gut + ti * colW, yy, gut + (ti + 1) * colW, yy, p)
             cv.drawCircle(gut + ti * colW + 2 * dp, yy, 3 * dp, p)

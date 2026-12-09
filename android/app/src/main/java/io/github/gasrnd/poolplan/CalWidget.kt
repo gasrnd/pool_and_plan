@@ -150,7 +150,7 @@ class CalWidget : AppWidgetProvider() {
                     val b = barList[bi]
                     val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
                     val done = b.optBoolean("done")
-                    bar.setInt(CELLS[k], "setBackgroundColor", tint(col, if (done) 0x30 else 0x60))
+                    bar.setInt(CELLS[k], "setBackgroundColor", tint(col, if (done) 0x40 else 0xA8))
                     val first = k == 0 || r[k - 1] != bi
                     bar.setTextViewText(CELLS[k], if (first) b.optString("t") else "")
                     if (done) bar.setTextColor(CELLS[k], c.getColor(R.color.w_mute))
@@ -162,7 +162,7 @@ class CalWidget : AppWidgetProvider() {
 
             // the time grid (hours, zones, blocks, now) as one picture under clickable day columns
             val gridW = w - 14
-            val gridH = h - 80 - rows.size * 22
+            val gridH = h - 86 - rows.size * 24
             val dayData = idx.map { p -> p?.let { days.getJSONObject(it) } }
             try {
                 rv.setImageViewBitmap(R.id.cal_grid, GridRenderer.draw(c, gridW, maxOf(60, gridH), dayData, dates,
@@ -213,7 +213,7 @@ class CalWidget : AppWidgetProvider() {
                             if (shown >= fit) break
                             val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
                             val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
-                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x30 else 0x60))
+                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x40 else 0xA8))
                             // the name on the first day and on each Monday; a plain band on the other days
                             chip.setTextViewText(R.id.mchip, if (pos == b.optInt("a") || dw == 0) b.optString("t") else "")
                             row.addView(cid, chip); shown++
@@ -223,7 +223,7 @@ class CalWidget : AppWidgetProvider() {
                             val b = bl.getJSONObject(j)
                             val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
                             val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
-                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x18 else 0x30))
+                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x30 else 0x70))
                             chip.setTextViewText(R.id.mchip, b.optString("s") + " " + b.optString("t"))
                             row.addView(cid, chip); shown++
                         }
