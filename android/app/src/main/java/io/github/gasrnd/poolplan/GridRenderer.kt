@@ -146,12 +146,19 @@ object GridRenderer {
                 tp.isStrikeThruText = b.done
                 val room = r.width() - 5 * dp
                 if (room > 6 * dp && r.height() > tp.textSize * 0.9f) {
-                    val t = TextUtils.ellipsize(b.title, tp, room, TextUtils.TruncateAt.END).toString()
+                    val ring = !narrow && room > 40 * dp
+                    val tx = r.left + if (ring) 5 * dp + tp.textSize + 3 * dp else 5 * dp
+                    val t = TextUtils.ellipsize(b.title, tp, r.right - tx - 2 * dp, TextUtils.TruncateAt.END).toString()
                     cv.save(); cv.clipRect(r)
-                    cv.drawText(t, r.left + 5 * dp, r.top + tp.textSize + 0.5f * dp, tp)
+                    if (ring) {
+                        val rr = tp.textSize * 0.40f
+                        val ring2 = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.4f * dp; color = Widgets.ringColor(c, b.color) }
+                        cv.drawCircle(r.left + 5 * dp + rr, r.top + 0.5f * dp + tp.textSize * 0.62f, rr, ring2)
+                    }
+                    cv.drawText(t, tx, r.top + tp.textSize + 0.5f * dp, tp)
                     if (!narrow && r.height() > tp.textSize * 2.3f) {
                         tp.textSize = sp(9.5f); tp.color = textCol; tp.typeface = Typeface.DEFAULT; tp.isStrikeThruText = false
-                        cv.drawText(b.time, r.left + 5 * dp, r.top + sp(11.5f) + tp.textSize + 2 * dp, tp)
+                        cv.drawText(b.time, tx, r.top + sp(11.5f) + tp.textSize + 2 * dp, tp)
                     }
                     cv.restore()
                 }

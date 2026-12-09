@@ -62,6 +62,7 @@ class ListWidgetService : RemoteViewsService() {
             v.setInt(R.id.w_row_bg, "setColorFilter", r.color)
             v.setInt(R.id.w_row_bg, "setImageAlpha", 0xA8)
             v.setInt(R.id.w_row_strip, "setColorFilter", r.color)
+            v.setInt(R.id.w_row_dot, "setColorFilter", Widgets.ringColor(c, r.color))
             v.setOnClickFillInIntent(R.id.w_row, Intent().putExtra("open", "task").putExtra("id", r.id))
             return v
         }

@@ -32,6 +32,15 @@ object Widgets {
         else -> Color.parseColor("#8D97A3")
     }
 
+    /** The completion circle: the row's colour, a little deeper so it shows on its own tinted card. */
+    fun ringColor(c: Context, color: Int): Int {
+        val night = (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val t = if (night) 255 else 0; val k = 0.35f
+        fun mix(v: Int) = (v + (t - v) * k).toInt()
+        return Color.rgb(mix(Color.red(color)), mix(Color.green(color)), mix(Color.blue(color)))
+    }
+
     fun updatedText(c: Context): String {
         val at = Store.snapAt(c)
         return if (at == 0L) "" else DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(at))
