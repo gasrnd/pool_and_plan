@@ -1534,6 +1534,7 @@ function cardHtml(id,t,all){
   if(t.recur&&!(up.length&&!done&&up.some(e=>e[1].repeat)))mi('c-rec','rep','');
   const subOpen=openSubs.has(id);
   if(subs.length)m.push('<button type="button" class="mi subt" data-act="toggleSubs" data-id="'+id+'" aria-expanded="'+subOpen+'" title="'+(subOpen?'Hide':'Show')+' subtasks">'+ic('sub')+subs.filter(e=>isDone(e[1])).length+'/'+subs.length+'<span class="car">'+(subOpen?'\u25be':'\u25b8')+'</span></button>');
+  if(t.parentId&&items.has(t.parentId))m.push('<span class="mi">\u21b3 '+esc(plainText(items.get(t.parentId).title||''))+'</span>');
   if(t.notes)mi('','note','');
   if((t.attachments||[]).length)mi('','clip',t.attachments.length>1?String(t.attachments.length):'');
   (t.labels||[]).forEach(l=>mi('c-lab','tag',l));
@@ -1559,7 +1560,7 @@ function whenKey(id,t){
 }
 function laneTasks(lane,all){
   let list=all.filter(([id,t])=>{
-    if(t.parentId&&items.has(t.parentId))return false;
+    if(t.parentId&&items.has(t.parentId)&&lane.type!=='day')return false;   // sub-tasks: inside their task, except on the days they're planned
     if(!inLane(lane,id,t))return false;
     if(t.doneEvent)return false;                  // completed events stay on the calendar only
     if(!st.showDone&&isDone(t))return false;
@@ -2118,8 +2119,19 @@ function addSession(taskId,date,start,dur,repeat,remind){
   if(repeat)s.repeat=repeat;
   put(nid(),s);fire('scheduled',taskId);
 }
+/* ---------- persistent tasks (templates) ----------
+   A task labelled "persistent" is never really completed: ticking it sends it back to its template, without a date,
+   time block or reminders. */
+const isPersistent=t=>!!t&&(t.labels||[]).some(l=>String(l).toLowerCase()==='persistent');
+function unplanTask(id){
+  const t=items.get(id);if(!t)return;
+  sessionsOf(id).forEach(([sid])=>items.delete(sid));
+  put(id,Object.assign({},t,{day:'',days:1,recur:null,reminders:[],done:false}));
+  toast('\u201c'+plainText(t.title)+'\u201d is back in its template, without a date.');
+}
 function completeTask(id,depth){
   const t=items.get(id);if(!t)return;
+  if(isPersistent(t)&&!String(id).startsWith('arc:')){unplanTask(id);return}
   if(TD.on){tdComplete(id);if(!depth)fire('completed',id,1);return}
   const nb=t.recur?null:nextBlock(id);
   if(nb&&nb.ses.repeat){
@@ -3248,6 +3260,7 @@ document.addEventListener('pointerdown',e=>{
     const it=items.get(blk.dataset.id);if(!it)return;
     drag=Object.assign(base,{type:!touch&&t.closest('.rs')?'resize':'move',id:blk.dataset.id,el:blk,occ:blk.dataset.date,date:blk.dataset.date,start:it.start,dur:it.dur,offY:e.clientY-blk.getBoundingClientRect().top});
   }else if(tchip)drag=Object.assign(base,{type:'card',id:tchip.dataset.task,clickId:tchip.dataset.task,el:tchip});
+  else if(card&&t.closest('.sub[data-task]')){const sb=t.closest('.sub[data-task]');drag=Object.assign(base,{type:'card',id:sb.dataset.task,clickId:sb.dataset.task,el:sb})}
   else if(card)drag=Object.assign(base,{type:'card',id:card.dataset.task,clickId:t.closest('[data-task]').dataset.task,el:card});
   else if(!card&&t.closest('.lane-h.mv')){const ln=t.closest('.lane');drag=Object.assign(base,{type:'lane',id:ln.dataset.lane,el:ln})}
   else if(dc&&!touch){const m=Math.floor(minAt(dc,e.clientY)/SNAP)*SNAP;drag=Object.assign(base,{type:'new',col:dc,date:dc.dataset.date,a:m,b:m})}
@@ -3347,6 +3360,7 @@ function dropOnLane(id,tg){
   else if(tg.ltype==='label'){if(tg.lane&&!(t.labels||[]).includes(tg.lane))n.labels=(t.labels||[]).concat([tg.lane])}
   else if(/^\d{4}-/.test(tg.lane)){const pr=primarySes(id);if(pr&&!pr[1].repeat){if(pr[1].date!==tg.lane)put(pr[0],Object.assign({},pr[1],{date:tg.lane}))}else n.day=tg.lane}
   const ord=x=>{const o=x&&items.get(x);return o?o.order||0:null};
+  if(t.parentId&&items.has(t.parentId)){put(id,n);return}   // a sub-task keeps its place under its task
   if(tg.before){const b=ord(tg.before),a=ord(tg.prev);n.order=a==null?b-1:(a+b)/2}
   else{const l=ord(tg.last);n.order=l==null?(t.order||0):l+1}
   if(st.sort==='primanual'){
@@ -3380,7 +3394,9 @@ function endDrag(e,cancelled){
     if(it.repeat){if(d.date!==d.occ)toast('Repeating time blocks keep their days. Only the time changed.')}else n.date=d.date;
     put(d.id,n);
   }else if(d.type==='card'){
-    if(d.target&&d.target.lane!=null){dropOnLane(d.id,d.target);if(st.sort==='priority')toast('Sorting is set to priority. Switch to Manual order or Priority + manual to arrange tasks by hand.')}
+    const sub=(items.get(d.id)||{}).parentId&&items.has(items.get(d.id).parentId);
+    if(sub&&d.target&&d.target.lane!=null&&!/^\d{4}-/.test(d.target.lane))toast('Sub-tasks stay with their task. Drop it on the calendar or on a day to plan it.');
+    else if(d.target&&d.target.lane!=null){dropOnLane(d.id,d.target);if(st.sort==='priority')toast('Sorting is set to priority. Switch to Manual order or Priority + manual to arrange tasks by hand.')}
     else if(d.target&&d.target.day){
       const t=items.get(d.id),pr=primarySes(d.id),k=d.target.day;
       if(d.target.keep&&pr&&!pr[1].repeat){if(pr[1].date!==k)put(pr[0],Object.assign({},pr[1],{date:k}))}
