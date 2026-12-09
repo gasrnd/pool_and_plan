@@ -607,7 +607,16 @@ function writeErr(e){
   else toast('That change could not be saved. Check your connection and try again.');
 }
 function chain(id,fn){const p=(queues.get(id)||Promise.resolve()).then(fn).catch(writeErr);queues.set(id,p)}
+/* "p1"–"p4" written as a word in any title sets that priority and leaves the title (as in Todoist's quick add). */
+function priTag(title){
+  let t=String(title||''),pri=0,m;const re=/(^|\s)p([1-4])(?=\s|$)/i;
+  while((m=re.exec(t))){pri=+m[2];t=t.slice(0,m.index)+m[1]+t.slice(m.index+m[0].length)}
+  if(!pri)return null;t=t.replace(/\s{2,}/g,' ').trim();
+  return t?{title:t,pri:pri}:null;
+}
+function withPriTag(o){if(!o||o.kind!=='task')return o;const r=priTag(o.title);return r?Object.assign({},o,{title:r.title,priority:r.pri}):o}
 function put(id,obj){
+  obj=withPriTag(obj);
   if(TD.on){tdPut(id,obj);return}
   items.set(id,obj);touch();if(local)lsSet(LS,[...items]);else chain(id,()=>col.doc(id).set(obj));render()}
 function del(id){if(TD.on){tdDel(id);return}items.delete(id);touch();if(local)lsSet(LS,[...items]);else chain(id,()=>col.doc(id).delete());render()}
@@ -772,6 +781,7 @@ function tdAccOfTask(id,t){
 function tdMarkDirty(id){if(String(id).startsWith('arc:')){arcDirty(String(id));return}TD.dirty.set(id,true);clearTimeout(TD.dirtyTimer);TD.dirtyTimer=setTimeout(tdFlushDirty,0)}
 // planner task + its time block -> the mapping's task, next to what Todoist has now
 function tdTaskPair(id){
+  {const t0=items.get(id),f=withPriTag(t0);if(f!==t0){items.set(id,f);touch();setTimeout(render,0)}}
   const t=items.get(id),ai=tdAccOfTask(id,t),S=TD.structs[ai],acc=TD.accounts[ai],P=window.PPMap;
   const r=acc&&acc.raw.items.get(id),before=r?P.fromTodoist(r,S):null;
   if(!t)return {ai:ai,before:before,after:null};
@@ -1146,6 +1156,7 @@ async function arcSweep(){
 }
 // an archived event changed on the calendar or in its window
 function arcDirty(id){
+  {const t0=items.get(id),f=withPriTag(t0);if(f!==t0)items.set(id,f)}
   const eid=id.slice(4),old=arcAll().m.get(eid),t=items.get(id);
   if(!t){if(old)arcWrite([old.src?{id:old.id,src:old.src,t:old.t,c:old.c,d:old.d,gone:true}:{id:eid,del:true}]);return}
   const s=items.get('s:'+id),c=evCat(t)||1;
@@ -1870,7 +1881,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-09 19:35'.startsWith('__')?'':'2026-12-09 19:35';
+const PPVER='2026-12-09 19:39'.startsWith('__')?'':'2026-12-09 19:39';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
