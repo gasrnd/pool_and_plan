@@ -27,6 +27,12 @@ object GridRenderer {
     private val ZD = arrayOf("#93A0AE", "#5FCB8E", "#4FC9C4", "#B194F0", "#E58BC8", "#CFA073", "#B4C85A", "#A3AFBD", "#8FD06A", "#C2AE9C", "#EDA0C0", "#6FD8C4", "#CDA8E3")
 
     private fun mins(s: String): Int { val p = s.split(":"); return (p.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (p.getOrNull(1)?.toIntOrNull() ?: 0) }
+    /** A zone's name: its colour pushed a little towards black (light mode) or white (dark mode), for contrast. */
+    private fun deepen(color: Int, night: Boolean): Int {
+        val t = if (night) 255 else 0; val k = 0.38f
+        fun mix(v: Int) = (v + (t - v) * k).toInt()
+        return Color.rgb(mix(Color.red(color)), mix(Color.green(color)), mix(Color.blue(color)))
+    }
     private fun a(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
     private class Blk(val s: Int, val e: Int, val title: String, val time: String, val color: Int, val done: Boolean) { var lane = 0; var lanes = 1 }
@@ -101,7 +107,7 @@ object GridRenderer {
                     if (r.height() <= 0) continue
                     p.color = a(zc, if (night) 0x2A else 0x22); cv.drawRect(r, p)
                     if (r.height() > 11 * dp && !narrow) {
-                        tp.textSize = sp(9f); tp.color = a(zc, 0xF0)
+                        tp.textSize = sp(9f); tp.color = deepen(zc, night)
                         val t = TextUtils.ellipsize(o.optString("n"), tp, r.width() - 4 * dp, TextUtils.TruncateAt.END).toString()
                         cv.drawText(t, r.left + 3 * dp, r.top + tp.textSize + 1 * dp, tp)
                     }

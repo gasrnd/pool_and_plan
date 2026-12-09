@@ -56,9 +56,12 @@ class ListWidgetService : RemoteViewsService() {
             val v = RemoteViews(c.packageName, R.layout.widget_list_row)
             v.setTextViewText(R.id.w_row_title, r.text)
             v.setTextViewText(R.id.w_row_meta, r.meta)
-            if (r.late) v.setTextColor(R.id.w_row_meta, Color.parseColor("#D1453B"))
-            v.setImageViewResource(R.id.w_row_dot, if (r.ev) R.drawable.w_dot_event else R.drawable.w_ring)
-            v.setInt(R.id.w_row_dot, "setColorFilter", r.color)
+            v.setViewVisibility(R.id.w_row_meta, if (r.meta.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE)
+            if (r.late) v.setTextColor(R.id.w_row_meta, Color.parseColor("#B3261E"))
+            // the same look as a block in the calendar widget: tinted card, solid strip on the left
+            v.setInt(R.id.w_row_bg, "setColorFilter", r.color)
+            v.setInt(R.id.w_row_bg, "setImageAlpha", 0xA8)
+            v.setInt(R.id.w_row_strip, "setColorFilter", r.color)
             v.setOnClickFillInIntent(R.id.w_row, Intent().putExtra("open", "task").putExtra("id", r.id))
             return v
         }
