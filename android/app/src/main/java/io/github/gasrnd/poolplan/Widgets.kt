@@ -17,6 +17,7 @@ object Widgets {
             @Suppress("DEPRECATION")
             m.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
         }
+        m.getAppWidgetIds(ComponentName(c, CalWidget::class.java)).forEach { CalWidget.update(c, m, it) }
     }
 
     /** The same colours as the page: priority 1–3 first, then the event type, else grey. */

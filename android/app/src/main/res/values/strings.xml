@@ -2,4 +2,6 @@
     <string name="app_name">Pool &amp; Plan</string>
     <string name="w_list_desc">A list from Pool &amp; Plan: Today, Upcoming or a board</string>
     <string name="w_list_label">Pool &amp; Plan list</string>
+    <string name="w_cal_desc">The next days of Pool &amp; Plan: trips and events on top, time blocks below</string>
+    <string name="w_cal_label">Pool &amp; Plan calendar</string>
 </resources>

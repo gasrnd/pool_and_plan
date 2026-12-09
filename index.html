@@ -1386,9 +1386,25 @@ function snapLists(){
   }finally{Object.assign(st,save)}
   return out;
 }
+// the calendar widget: the next 7 days, with the event bars on top (as in the Calendar row) and the time blocks of each day
+function snapDays(){
+  const keys=[];for(let i=0;i<7;i++)keys.push(ymd(addDays(new Date(),i)));
+  doneEvWanted(keys[0],keys[keys.length-1]);
+  const bars=untimedEvents(keys).map(b=>({id:b.id,t:plainText(b.t.title).slice(0,80),a:b.a,b:b.b,cs:!!b.cs,ec:evCat(b.t),pr:b.t.priority||4,done:isDone(b.t)}));
+  const days=keys.map(k=>{
+    const bl=[];
+    byKind('session').forEach(([sid,x])=>{
+      if(!occursOn(x,k))return;const t=items.get(x.taskId);if(!t||t.kind!=='task')return;
+      bl.push({id:x.taskId,t:plainText(t.title).slice(0,80),s:hm(x.start),e:hm(Math.min(1440,x.start+(x.dur||60))),pr:t.priority||4,ec:evCat(t),done:isDone(t)||sesDone(x,k)});
+    });
+    bl.sort((x,y)=>x.s.localeCompare(y.s)||x.pr-y.pr);
+    return {k:k,label:pdate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric'}),blocks:bl.slice(0,24)};
+  });
+  return {keys:keys,bars:bars,days:days};
+}
 function androidSnap(force){
   if(!ANDROID||!TD.on||!loaded)return false;
-  let j;try{j=JSON.stringify({v:1,today:tdy(),lists:snapLists()})}catch(e){console.warn('Widget picture',e);return false}
+  let j;try{j=JSON.stringify({v:1,today:tdy(),lists:snapLists(),cal:snapDays()})}catch(e){console.warn('Widget picture',e);return false}
   if(force||j!==snapLast){snapLast=j;try{window.PPAndroid.setSnapshot(j)}catch(e){}}
   return true;
 }
@@ -1824,7 +1840,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-09 12:43'.startsWith('__')?'':'2026-12-09 12:43';
+const PPVER='2026-12-09 12:47'.startsWith('__')?'':'2026-12-09 12:47';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
