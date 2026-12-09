@@ -5,47 +5,47 @@
     android:paddingStart="8dp" android:paddingEnd="6dp" android:paddingTop="6dp" android:paddingBottom="6dp">
     <LinearLayout android:id="@+id/cal_head" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp">
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/cal_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/cal_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:text="Calendar" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/w_text"
             android:maxLines="1" android:ellipsize="end" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/m1" android:layout_width="wrap_content" android:layout_height="26dp"
+        <TextView android:id="@+id/m1" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="1" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/m3" android:layout_width="wrap_content" android:layout_height="26dp"
+        <TextView android:id="@+id/m3" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="3" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/m5" android:layout_width="wrap_content" android:layout_height="26dp"
+        <TextView android:id="@+id/m5" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="5" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/mw" android:layout_width="wrap_content" android:layout_height="26dp"
+        <TextView android:id="@+id/mw" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="W" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/mm" android:layout_width="wrap_content" android:layout_height="26dp"
+        <TextView android:id="@+id/mm" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="M" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
         <ImageView android:id="@+id/cal_refresh" android:layout_width="32dp" android:layout_height="32dp" android:padding="7dp"
             android:src="@drawable/w_refresh" android:contentDescription="Refresh" />
     </LinearLayout>
-    <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/cal_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <TextView android:id="@+id/cal_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="end" android:paddingEnd="8dp" android:textSize="10sp" android:textColor="@color/w_mute" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
         android:paddingTop="2dp" android:paddingBottom="2dp">
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md0" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Mon" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Tue" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Wed" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Thu" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Fri" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Sat" />
-        <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/md6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <TextView android:id="@+id/md6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:gravity="center" android:textSize="11sp" android:textStyle="bold" android:textColor="@color/w_text" android:text="Sun" />
     </LinearLayout>
-    <TextView android:shadowColor="@color/w_shadow" android:shadowRadius="4" android:shadowDx="0" android:shadowDy="0" android:id="@+id/cal_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+    <TextView android:id="@+id/cal_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center" android:padding="12dp" android:textSize="13sp" android:textColor="@color/w_mute" />
     <LinearLayout android:id="@+id/month_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:orientation="vertical" />

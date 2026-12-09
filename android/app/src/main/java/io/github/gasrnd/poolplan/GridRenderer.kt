@@ -72,7 +72,7 @@ object GridRenderer {
 
         // hour lines and labels
         val step = if (60 * ppm < 13 * dp) 120 else 60
-        tp.textSize = sp(9.5f); tp.color = mute; tp.setShadowLayer(3 * dp, 0f, 0f, halo)
+        tp.textSize = sp(9.5f); tp.color = mute
         p.strokeWidth = maxOf(1f, dp * 0.6f)
         var m = (lo + 59) / 60 * 60
         while (m <= hi) {
