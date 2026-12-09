@@ -112,7 +112,13 @@ These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but
 - A task with the label `ev`, `evS`, `evC` or `evH` is an **event**; every other task is a task.
 - Events without a time show in the calendar row (multi-day ones as bars); events with a time show in the agenda.
 - Events appear in the lists like tasks (Today, Upcoming, Overdue, their CALENDAR list…) and on the calendar.
-- Completing an event closes it in Todoist and takes it off the lists, but it stays on the calendar, faded, on its own date.
+- Completing an event takes it off the lists; it stays on the calendar, faded, on its own date.
+- **Event archive.** Events that are completed, or that started before today, are moved out of Todoist's task lists into `NOTES Archive` (POOL project of the account that keeps the settings), so Todoist never shows them as overdue or reschedules them:
+  - One task per month, `Events 2026-12` (more parts, `(2)`, if a month is very full), one event per line as JSON: `{"id":…,"src":<original task id>,"t":title,"c":"evS","d":"2026-12-04","tm":"10:00","m":90,"n":3,"p":2,"x":notes,"done":true}`.
+  - The line is written first; only when Todoist has it is the original task completed (not deleted, so its comments and files stay in Todoist's completed tasks).
+  - Pool & Plan shows archived events on the calendar (completed ones faded) and opens them in a "Past event" window: corrections are saved to the line. With a date from today on and not completed, the event goes back to the lists as a normal task.
+  - Deleting an archived event, or putting it back in the lists, leaves a short `"gone":true` line, so the completed original in Todoist is not archived again.
+  - Recurring events: each past occurrence gets its own line, and Todoist moves the task to its next date.
 - Events never move by themselves: "Reschedule" for overdue tasks and the rules for overdue tasks leave them alone.
 - A completed event stays on the calendar, faded and struck through; it leaves the lists.
 - Todoist keeps at most 24 hours of length, so a multi-day duration is kept as a last line in the description: `↔ 3 days`.

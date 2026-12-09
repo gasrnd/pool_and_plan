@@ -671,7 +671,7 @@ async function tdSync(full){
   }finally{TD.busy=false}
 }
 function tdBuild(){
-  try{tdBuildInner();tdSeedSettings();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon()},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
+  try{tdBuildInner();tdSeedSettings();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon();arcSweepSoon()},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
 }
 function tdBuildInner(){TD.buildError='';
   const P=window.PPMap,m=new Map(),merged=new Map();TD.taskAcc=new Map();
@@ -681,6 +681,9 @@ function tdBuildInner(){TD.buildError='';
   const setAcc=TD.accounts[sai],setS=structs[sai];
   const set=setAcc&&setS?P.readSettings([...setAcc.raw.items.values()],setS):{values:{},ids:{}},v=set.values;TD.settings=set;
   Object.keys(TD.setPend).forEach(k=>{if(JSON.stringify(v[k])===JSON.stringify(TD.setPend[k]))delete TD.setPend[k];else v[k]=TD.setPend[k]});
+  const ARCD=arcAll();TD.arcOver.forEach((e,id)=>{const p=ARCD.P.map.get(id);if(e?p&&JSON.stringify(arcNorm(p))===JSON.stringify(e):!p)TD.arcOver.delete(id)});
+  TD.arcKeys=new Set([...ARCD.m.values()].filter(e=>e.src).map(e=>arcKey(e.src,e.d)));
+  const arcHas=r=>r&&r.due&&r.due.date&&TD.arcKeys.has(arcKey(r.id,r.due.date.slice(0,10)));
   const many=TD.accounts.length>1;
   structs.forEach((S,ai)=>S.boards.forEach(b=>{
     if(!merged.has(b.name))merged.set(b.name,{name:b.name,lists:[],first:merged.size});
@@ -707,7 +710,8 @@ function tdBuildInner(){TD.buildError='';
   TD.accounts.forEach((a,ai)=>{
     const S=structs[ai];
     a.raw.items.forEach(t=>{
-      const x=P.fromTodoist(t,S);if(x.view==='config'||x.view==='hidden')return;
+      const x=P.fromTodoist(t,S);if(x.view==='config'||x.view==='hidden'||x.view==='archive')return;
+      if(arcHas(t))return;                         // already in the event archive (the original is being completed)
       if(x.view==='inbox'&&ai>0)return;            // only the main account's Inbox is shown
       const list=x.listKey?S.listsByKey.get(x.listKey):null;
       if(list&&hiddenB.has(list.board))return;     // hidden board: its tasks stay out of every view
@@ -725,13 +729,21 @@ function tdBuildInner(){TD.buildError='';
     });
   });
   (TD.doneEv||new Map()).forEach((d,id)=>{
-    if(m.has(id))return;const S=structs[d.ai];if(!S)return;
+    if(m.has(id)||arcHas(d.raw))return;const S=structs[d.ai];if(!S)return;
     const x=P.fromTodoist(Object.assign({},d.raw,{checked:true}),S),rs=remSplit(x.notes),list=x.listKey?S.listsByKey.get(x.listKey):null;
     const task={kind:'task',title:x.title,notes:rs.notes,priority:x.priority,labels:x.labels,parentId:'',order:x.order,done:true,doneEvent:true,
       projectId:list?'b:'+list.board:'',sectionId:list?d.ai+'|'+x.listKey:'',day:'',deadline:'',est:x.dur||60,restricted:true,acc:d.ai};
     if(x.time==null){task.day=x.day;const dd=rs.days||x.days;if(dd>1)task.days=dd}
     else if(x.day)m.set('s:'+id,{kind:'session',taskId:id,date:x.day,start:x.time,dur:(x.durDefault&&rs.mins?rs.mins:x.dur||rs.mins||60),done:true,remind:-1});
     if(task.day||m.has('s:'+id)){m.set(id,task);TD.taskAcc.set(id,d.ai)}
+  });
+  ARCD.m.forEach(e=>{
+    if(e.gone)return;
+    const aid='arc:'+e.id,task={kind:'task',title:e.t,notes:e.x||'',priority:e.p||4,labels:[e.c],parentId:'',order:0,done:!!e.done,doneEvent:true,archived:true,
+      projectId:'',sectionId:'',day:'',deadline:'',est:e.m||60,restricted:true,acc:ARCD.P.ai};
+    if(e.tm)m.set('s:'+aid,{kind:'session',taskId:aid,date:e.d,start:toMin(e.tm),dur:e.m||60,done:!!e.done,remind:-1});
+    else{task.day=e.d;if(e.n>1)task.days=e.n}
+    m.set(aid,task);TD.taskAcc.set(aid,ARCD.P.ai);
   });
   m.forEach((x,k)=>{if(x.kind!=='session')return;const t=m.get(x.taskId),rel=((t&&t.reminders)||[]).filter(r=>r.min!=null).map(r=>r.min);x.remind=rel.length?Math.min(...rel):-1});
   (Array.isArray(v.Zones)?v.Zones:[]).forEach((z,i)=>m.set(z.id||('z'+i),Object.assign({kind:'zone',order:i},z)));
@@ -757,7 +769,7 @@ function tdAccOfTask(id,t){
   if(t&&t.parentId&&TD.taskAcc.has(t.parentId))return TD.taskAcc.get(t.parentId);
   return 0;
 }
-function tdMarkDirty(id){TD.dirty.set(id,true);clearTimeout(TD.dirtyTimer);TD.dirtyTimer=setTimeout(tdFlushDirty,0)}
+function tdMarkDirty(id){if(String(id).startsWith('arc:')){arcDirty(String(id));return}TD.dirty.set(id,true);clearTimeout(TD.dirtyTimer);TD.dirtyTimer=setTimeout(tdFlushDirty,0)}
 // planner task + its time block -> the mapping's task, next to what Todoist has now
 function tdTaskPair(id){
   const t=items.get(id),ai=tdAccOfTask(id,t),S=TD.structs[ai],acc=TD.accounts[ai],P=window.PPMap;
@@ -1023,6 +1035,132 @@ function doneEvNote(acc,o){
   const ai=TD.accounts.indexOf(acc);if(ai<0)return;
   if(o.is_deleted||!o.checked)TD.doneEv.delete(o.id);
   else if(evCat({labels:o.labels||[]}))TD.doneEv.set(o.id,{raw:o,ai:ai});
+}
+/* ---------- Event archive ----------
+   Events that are completed, or that started before today, leave Todoist's task lists (so Todoist never shows them as
+   overdue or reschedules them) and are kept as text in NOTES Archive, in the account that keeps the settings: one task
+   per month ("Events 2026-12"), one event per line (JSON). Pool & Plan shows them on the calendar and they stay editable.
+   Each line is written first; only when Todoist has it is the original task completed (never deleted, so its files stay). */
+TD.arcOver=new Map();TD.arcBusy=false;TD.arcKeys=new Set();TD.arcAdding=new Map();
+let arcSweepTimer=0,arcFlushTimer=0;
+const ARC_MAX=15000,arcKey=(src,d)=>String(src)+'|'+d,arcSleep=ms=>new Promise(r=>setTimeout(r,ms));
+// one fixed field order, so the same event always gives the same line
+function arcNorm(e){const o={id:e.id,src:e.src!=null?String(e.src):undefined,t:String(e.t||''),c:e.c||'ev',d:e.d};
+  if(e.tm)o.tm=e.tm;if(e.m&&e.m!==60)o.m=e.m;if(e.n>1)o.n=e.n;if(e.p&&e.p!==4)o.p=e.p;if(e.x)o.x=String(e.x);if(e.done)o.done=true;if(e.gone)o.gone=true;
+  if(o.src===undefined)delete o.src;return o}
+function arcParse(){
+  const ai=TD.setAi||0,S=TD.structs[ai],acc=TD.accounts[ai],out={ai:ai,sec:S&&S.archiveSectionId,tasks:[],map:new Map()};
+  if(!acc||!out.sec)return out;
+  acc.raw.items.forEach(t=>{
+    if(t.is_deleted||t.checked||t.section_id!==out.sec)return;
+    const tk={id:t.id,content:t.content,desc:String(t.description||''),extra:[]};
+    tk.desc.split('\n').forEach(L=>{L=L.trim();if(!L)return;
+      try{const e=JSON.parse(L);if(e&&e.id&&/^\d{4}-\d\d-\d\d$/.test(e.d))out.map.set(e.id,e);else tk.extra.push(L)}catch(x){tk.extra.push(L)}});
+    out.tasks.push(tk);
+  });
+  return out;
+}
+function arcAll(){const P=arcParse(),m=new Map(P.map);TD.arcOver.forEach((e,id)=>{if(e)m.set(id,e);else m.delete(id)});return {P:P,m:m}}
+function arcWrite(list){list.forEach(e=>TD.arcOver.set(e.id,e.del?null:arcNorm(e)));clearTimeout(arcFlushTimer);arcFlushTimer=setTimeout(arcFlushNow,300)}
+function arcFlushNow(){
+  const A=arcAll(),P=A.P,ai=P.ai,S=TD.structs[ai];if(!S)return;
+  if(!S.poolProjectId){toast('The event archive needs a POOL project in '+accName(TD.accounts[ai])+'.');return}
+  // a month task (or the list) we just added that Todoist hasn't echoed yet: wait for it
+  const have=new Map(),dup=[];P.tasks.forEach(t=>{if(have.has(t.content))dup.push(t);else have.set(t.content,t)});
+  TD.arcAdding.forEach((at,title)=>{if(have.has(title)||(title==='#list'&&P.sec)||Date.now()-at>30000)TD.arcAdding.delete(title)});
+  if(TD.arcAdding.size){clearTimeout(arcFlushTimer);arcFlushTimer=setTimeout(arcFlushNow,800);return}
+  const cmds=[];let sec=P.sec;
+  if(!sec){sec='arcsec-'+tdUuid();TD.arcAdding.set('#list',Date.now());cmds.push({type:'section_add',uuid:tdUuid(),temp_id:sec,args:{name:'NOTES Archive',project_id:S.poolProjectId}})}
+  const byM=new Map();A.m.forEach(e=>{const k=e.d.slice(0,7);if(!byM.has(k))byM.set(k,[]);byM.get(k).push(e)});
+  const want=new Map();
+  byM.forEach((list,k)=>{
+    list.sort((a,b)=>(a.d+(a.tm||'')).localeCompare(b.d+(b.tm||''))||a.id.localeCompare(b.id));
+    let part=1,buf=[],len=0;const push=()=>{want.set('Events '+k+(part>1?' ('+part+')':''),buf.join('\n'));part++;buf=[];len=0};
+    list.forEach(e=>{const L=JSON.stringify(arcNorm(e));if(len+L.length+1>ARC_MAX&&buf.length)push();buf.push(L);len+=L.length+1});
+    if(buf.length)push();
+  });
+  have.forEach((t,title)=>{if(t.extra.length)want.set(title,((want.get(title)||'')+'\n'+t.extra.join('\n')).trim())});   // lines we can't read stay
+  want.forEach((desc,title)=>{const t=have.get(title);
+    if(!t){TD.arcAdding.set(title,Date.now());cmds.push({type:'item_add',uuid:tdUuid(),temp_id:'arc-'+tdUuid(),args:{content:title,description:desc,project_id:S.poolProjectId,section_id:sec}})}
+    else if(t.desc!==desc)cmds.push({type:'item_update',uuid:tdUuid(),args:{id:t.id,description:desc}})});
+  have.forEach((t,title)=>{if(!want.has(title))cmds.push({type:'item_delete',uuid:tdUuid(),args:{id:t.id}})});
+  dup.forEach(t=>cmds.push({type:'item_delete',uuid:tdUuid(),args:{id:t.id}}));
+  if(cmds.length)tdSend(ai,cmds);
+}
+function arcEntryFrom(raw,S,done){
+  const x=window.PPMap.fromTodoist(raw,S),rs=remSplit(x.notes),c=evCat({labels:x.labels});if(!c||!x.day)return null;
+  const e={id:'a'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-3),src:String(raw.id),t:x.title,c:EVCATS[c-1][0],d:x.day,p:x.priority,x:rs.notes,done:done};
+  if(x.time!=null){e.tm=hm(x.time);e.m=x.durDefault&&rs.mins?rs.mins:(x.dur||rs.mins||60)}else{const n=rs.days||x.days;if(n>1)e.n=n}
+  return arcNorm(e);
+}
+function arcSweepSoon(){clearTimeout(arcSweepTimer);arcSweepTimer=setTimeout(arcSweep,1500)}
+async function arcSweep(){
+  if(!TD.on||!loaded||TD.arcBusy||!TD.accounts.length||!TD.accounts.every(a=>a.lastOk))return;
+  const S0=TD.structs[TD.setAi||0];if(!S0||!S0.poolProjectId)return;
+  const today=tdy(),A=arcAll(),keys=new Set([...A.m.values()].map(e=>arcKey(e.src,e.d))),add=[],close=new Map();
+  TD.accounts.forEach((acc,ai)=>{const S=TD.structs[ai];if(!S)return;
+    acc.raw.items.forEach(r=>{
+      if(r.is_deleted||!r.due||!r.due.date||!evCat({labels:r.labels||[]}))return;
+      const d=r.due.date.slice(0,10),k=arcKey(r.id,d);
+      if(!r.checked&&d>=today)return;
+      if(!keys.has(k)){const e=arcEntryFrom(r,S,!!r.checked);if(e){add.push(e);keys.add(k)}}
+      if(!r.checked){if(!close.has(ai))close.set(ai,[]);close.get(ai).push({id:r.id,key:k})}
+    });
+  });
+  TD.doneEv.forEach(d=>{const r=d.raw,S=TD.structs[d.ai];if(!S||!r.due||!r.due.date)return;const k=arcKey(r.id,r.due.date.slice(0,10));
+    if(!keys.has(k)){const e=arcEntryFrom(r,S,true);if(e){add.push(e);keys.add(k)}}});
+  if(!add.length&&!close.size)return;
+  TD.arcBusy=true;
+  try{
+    if(add.length)arcWrite(add);
+    const need=[...close.values()].flat().map(x=>x.key);
+    for(let n=0;need.length;n++){   // the originals are completed only once Todoist has the archive lines
+      if(n>=80){console.warn('Event archive: Todoist did not confirm in time; will try again');return}
+      await arcSleep(500);const have=new Set([...arcParse().map.values()].map(e=>arcKey(e.src,e.d)));if(need.every(k=>have.has(k)))break;
+    }
+    close.forEach((list,ai)=>tdSend(ai,list.map(x=>({type:'item_close',uuid:tdUuid(),args:{id:x.id}}))));
+  }finally{TD.arcBusy=false}
+}
+// an archived event changed on the calendar or in its window
+function arcDirty(id){
+  const eid=id.slice(4),old=arcAll().m.get(eid),t=items.get(id);
+  if(!t){if(old)arcWrite([old.src?{id:old.id,src:old.src,t:old.t,c:old.c,d:old.d,gone:true}:{id:eid,del:true}]);return}
+  const s=items.get('s:'+id),c=evCat(t)||1;
+  const e=arcNorm(Object.assign({},old||{},{gone:false,id:eid,t:t.title,c:EVCATS[c-1][0],d:s?s.date:t.day,tm:s?hm(s.start):undefined,m:s?s.dur:undefined,n:s?undefined:t.days,p:t.priority,x:t.notes,done:!!t.done}));
+  if(!e.d)return;
+  if(!e.done&&e.d>=tdy()){arcRestore(id,e,old);return}
+  arcWrite([e]);
+}
+// back to the lists: an ordinary event task again (dated today or later, not completed)
+async function arcRestore(id,e,old){
+  const sec=await ensureCalList(EVCATS.find(c=>c[0]===e.c)[1]);if(!sec){render();return}
+  const nidv=nid(),task={kind:'task',title:e.t,notes:e.x||'',projectId:'b:CALENDAR',sectionId:sec,parentId:'',priority:e.p||4,labels:[e.c],day:'',deadline:'',est:e.m||60,done:false,order:nextOrder()};
+  if(e.tm)items.set('s:'+nidv,{kind:'session',taskId:nidv,date:e.d,start:toMin(e.tm),dur:e.m||60,done:false,remind:-1});
+  else{task.day=e.d;if(e.n>1)task.days=e.n}
+  items.delete(id);items.delete('s:'+id);items.set(nidv,task);touch();render();
+  const o=old||e;tdMarkDirty(nidv);arcWrite([o.src?{id:o.id,src:o.src,t:o.t,c:o.c,d:o.d,gone:true}:{id:o.id,del:true}]);
+  toast('“'+plainText(e.t)+'” is back in your lists.');
+}
+function openArc(id){
+  const t=items.get(id);if(!t)return;const s=items.get('s:'+id),cat=evCat(t)||1;curTask=null;reopen=null;
+  openDlg('Past event',
+    '<div class="hint">Kept in the event archive (NOTES Archive in Todoist), so Todoist leaves it alone. Corrections are saved there. Give it a date from today on and leave it not completed, and it goes back to your lists.</div>'+
+    '<input type="text" id="ae-title" name="title" value="'+esc(t.title)+'" placeholder="Event name" aria-label="Event name" autocomplete="off">'+
+    '<div class="fld"><span>Type</span><div class="seg evseg" role="radiogroup" aria-label="Event type">'+EVCATS.map((c,i)=>'<label class="evc'+(i+1)+' pr4"><input type="radio" name="evtype" value="'+c[0]+'"'+(i+1===cat?' checked':'')+'><span>'+c[0]+'</span></label>').join('')+'</div></div>'+
+    '<div class="row"><label class="fld"><span>Day</span><input type="date" name="day" id="ae-day" value="'+esc(s?s.date:t.day)+'"></label>'+
+    '<label class="fld"><span>Time</span>'+timeFld('time','ae-time',s?hm(s.start):'','m')+'</label>'+
+    durField('ae',s?s.dur:60,t.days||1)+'</div>'+
+    '<div class="row">'+priSel('ae-priority',t.priority||4)+'</div>'+
+    '<label class="fld"><span>Notes</span><textarea name="notes" id="ae-notes" rows="3">'+esc(t.notes||'')+'</textarea></label>'+
+    '<label class="chkrow"><input type="checkbox" name="done" id="ae-done"'+(t.done?' checked':'')+'> Completed</label>',
+    fd=>{
+      const title=String(fd.get('title')||'').trim(),day=fd.get('day');if(!title){toast('Give the event a name.');return false}if(!day){toast('Pick a day.');return false}
+      const time=fd.get('time')||'',dur=Number(fd.get('dur'))||60,days=Math.max(1,Number(fd.get('days'))||1),done=fd.get('done')==='on';
+      const nt=Object.assign({},t,{title:title,labels:[fd.get('evtype')||EVCATS[cat-1][0]],priority:Math.min(4,Math.max(1,Number(fd.get('priority'))||4)),notes:String(fd.get('notes')||''),done:done,day:time?'':day,days:time?1:days});
+      items.set(id,nt);if(time)items.set('s:'+id,{kind:'session',taskId:id,date:day,start:toMin(time),dur:dur,done:done,remind:-1});else items.delete('s:'+id);
+      touch();render();arcDirty(id);
+    },{delId:id});
+  durSync('ae');
 }
 function tdComplete(id){
   const t=items.get(id),ai=tdAccOfTask(id,t),acc=TD.accounts[ai],r=acc&&acc.raw.items.get(id);
@@ -1622,7 +1760,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-09 09:36'.startsWith('__')?'':'2026-12-09 09:36';
+const PPVER='2026-12-09 09:59'.startsWith('__')?'':'2026-12-09 09:59';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -1835,6 +1973,7 @@ function searchTasks(q){
   const words=fold(q).split(/\s+/).filter(Boolean);if(!words.length)return [];
   const out=[];
   byKind('task').forEach(([id,t])=>{
+    if(t.archived)return;
     const b=items.get(pidOf(t)),sec=b&&(b.sections||[]).find(x=>x.id===t.sectionId);
     const title=fold(plainText(t.title)),hay=title+' '+fold(t.notes)+' '+fold((t.labels||[]).join(' '))+' '+fold(b&&b.name)+' '+fold(sec&&sec.name);
     if(!words.every(w=>hay.includes(w)))return;
@@ -2461,7 +2600,7 @@ async function createEvent(fd,repeat){
   items.set(id,task);touch();render();tdMarkDirty(id);
   dlg.close();toast(title+' added.');
 }
-form.addEventListener('input',e=>{if(e.target.id==='ne-time')durSync('ne')});
+form.addEventListener('input',e=>{if(e.target.id==='ne-time')durSync('ne');if(e.target.id==='ae-time')durSync('ae')});
 
 async function runImport(){
   if(!IMP||!IMP.events.length)return;
@@ -2567,6 +2706,7 @@ function whenUpdate(){
   b.innerHTML=ic('cal')+'<span>'+esc(txt)+'</span>'+(rl?'<span class="wrep">'+ic('rep')+esc(rl.toLowerCase())+'</span>':'');
 }
 function openTask(id,preset){
+  if(id&&String(id).startsWith('arc:'))return openArc(id);
   const t=id?items.get(id):Object.assign({title:'',projectId:curPid(),sectionId:'',parentId:'',priority:4,labels:[],day:'',deadline:'',est:60,notes:''},preset||{});
   if(!t)return;
   curTask=id||null;reopen=id?()=>openTask(id):null;
@@ -2688,7 +2828,7 @@ function openCal(id,preset,occ){
   },{delId:id,extra:id&&e.repeat&&occ?'<button type="button" data-act="skipOcc" data-id="'+id+'" data-date="'+occ+'" id="dlg-skip">Skip '+dayLabel(occ)+'</button>':''});
 }
 function openSession(id,occ){
-  const s=items.get(id);if(!s)return;const t=items.get(s.taskId);occ=occ||s.date;
+  const s=items.get(id);if(!s)return;if(String(s.taskId).startsWith('arc:'))return openArc(s.taskId);const t=items.get(s.taskId);occ=occ||s.date;
   curTask=null;reopen=null;
   const body='<div class="li"><span>'+esc(t?t.title:'(deleted task)')+'</span>'+(t?'<button type="button" data-act="openTask" data-id="'+s.taskId+'" id="f-opentask">Open task</button>':'')+'</div>'+
     '<div class="row"><label class="fld"><span>'+(s.repeat?'Starts':'Date')+'</span><input type="date" name="date" id="f-date" value="'+esc(s.date)+'"></label>'+

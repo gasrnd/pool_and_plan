@@ -5,6 +5,7 @@
 
   const CONTAINERS = ['POOL', 'MUSIC'];          // projects whose sections are named "BOARD List"
   const CONFIG = { board: 'NOTES', list: 'Config' };
+  const ARCHIVE = { board: 'NOTES', list: 'Archive' };   // past events, as text (one task per month)
   const UNSORTED = 'Unsorted';
   const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const DAYMAP = { mon: 0, monday: 0, tue: 1, tues: 1, tuesday: 1, wed: 2, wednesday: 2, thu: 3, thur: 3, thurs: 3, thursday: 3, fri: 4, friday: 4, sat: 5, saturday: 5, sun: 6, sunday: 6 };
@@ -55,7 +56,7 @@
   // projects, sections: Todoist sync objects. Returns boards with their lists and where each list lives in Todoist.
   function buildStructure(projects, sections, layout) {
     const boards = new Map(), listsByKey = new Map(), sectionToList = new Map(), projectRole = new Map();
-    let inboxProjectId = null, configSectionId = null;
+    let inboxProjectId = null, configSectionId = null, archiveSectionId = null;
     const boardOf = name => {
       if (!boards.has(name)) boards.set(name, { name: name, lists: [], firstSeen: boards.size });
       return boards.get(name);
@@ -79,6 +80,7 @@
         liveSecs.filter(s => s.project_id === p.id).forEach(s => {
           const n = parseSectionName(s.name);
           if (n.board === CONFIG.board && n.list === CONFIG.list) { configSectionId = s.id; return; }
+          if (n.board === ARCHIVE.board && n.list === ARCHIVE.list) { archiveSectionId = s.id; return; }
           const key = 's:' + s.id;
           const list = { key: key, title: n.list || s.name, board: n.board, projectId: p.id, sectionId: s.id, restricted: false, problem: n.ok ? null : n.problem };
           boardOf(n.board).lists.push(list); listsByKey.set(key, list); sectionToList.set(s.id, key);
@@ -107,7 +109,7 @@
       return a.firstSeen - b.firstSeen;
     });
     return { boards: boardList, listsByKey: listsByKey, sectionToList: sectionToList, projectRole: projectRole,
-      inboxProjectId: inboxProjectId, containerIds: containerIds, poolProjectId: containerIds.find(id => projectRole.get(id).name === 'POOL') || null, configSectionId: configSectionId };
+      inboxProjectId: inboxProjectId, containerIds: containerIds, poolProjectId: containerIds.find(id => projectRole.get(id).name === 'POOL') || null, configSectionId: configSectionId, archiveSectionId: archiveSectionId };
   }
 
   // Where a Todoist task belongs: {view:'inbox'} | {view:'config'} | {listKey}
@@ -115,6 +117,7 @@
     const role = s.projectRole.get(t.project_id);
     if (!role) return { view: 'hidden' };
     if (t.section_id && t.section_id === s.configSectionId) return { view: 'config' };
+    if (t.section_id && t.section_id === s.archiveSectionId) return { view: 'archive' };
     if (role.kind === 'hidden') return { view: 'hidden' };
     if (role.kind === 'inbox') return { view: 'inbox' };
     if (role.kind === 'container') return t.section_id && s.sectionToList.has(t.section_id) ? { listKey: s.sectionToList.get(t.section_id) } : { view: 'inbox' };
