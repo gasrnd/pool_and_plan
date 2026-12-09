@@ -128,3 +128,11 @@ These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but
 - Clicking an empty spot in the month view or the calendar row adds an event on that day; you must pick its type. Every task with an event label is moved into `CALENDAR <Type>` (Ev, EvS, EvC, EvH) automatically, and a task has one event type: choosing another replaces it, and its colour and list follow.
 - **Import calendar** (Pool & Plan menu) copies an `.ics` file or calendar link once, for example a calendar from Proton, into the same lists. Only events from today onwards; repeats stay repeating when Todoist can say the same thing, otherwise they become separate dates for the next 12 months. Importing again skips what is already there and corrects durations and times.
 - Earlier labels (event, eventS, eventC, eventH, eventH2, evSug, evCump, evHome) and their CALENDAR lists are renamed once, automatically.
+
+## Priority follows the time of day
+
+- P2 = morning, P3 = afternoon, P4 = not placed. P1 is the only priority chosen by hand and is never changed.
+- When a task's placement changes (a block is added, moved or removed, or a date is set without a time), Pool & Plan sets its priority: a block starting before 14:00 → P2, from 14:00 → P3, a date without a time or no date → P4.
+- Timed events follow the same rule; all-day and multi-day events keep the colour of their type.
+- Applied once to every task with a date (remembered as the `Auto priority` setting in NOTES Config); tasks without a date were left as they were.
+

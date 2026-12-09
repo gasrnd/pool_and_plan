@@ -671,7 +671,7 @@ async function tdSync(full){
   }finally{TD.busy=false}
 }
 function tdBuild(){
-  try{tdBuildInner();tdSeedSettings();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon();arcSweepSoon()},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
+  try{tdBuildInner();tdSeedSettings();ntfySchedule();setTimeout(()=>{tdMigrateEventLabels();tdFileSoon();arcSweepSoon();setTimeout(autoPriorityOnce,2000)},0)}catch(e){TD.buildError=(e&&e.message)||String(e);console.error('Pool & Plan could not lay out the Todoist data',e);loaded=true;try{render()}catch(x){}}
 }
 function tdBuildInner(){TD.buildError='';
   const P=window.PPMap,m=new Map(),merged=new Map();TD.taskAcc=new Map();
@@ -786,7 +786,30 @@ function tdTaskPair(id){
   else{a.day=t.day||'';a.time=null;a.dur=null;a.durDefault=false;a.repeat=t.recur||null;a.days=t.days||1}
   if(before&&JSON.stringify(a.repeat)===JSON.stringify(before.repeat))a.repeat=before.repeat;
   if(ses&&acc&&acc.noDur){a.durDefault=true;a.dur=before&&before.time!=null?before.dur:60}   // no durations on this account: the description carries it
+  // priority follows the placement: morning P2, from 14:00 P3, no time P4; P1 and all-day events are left alone
+  const bk=before?placeOf(before.day,before.time):null,ak=placeOf(a.day,a.time);
+  if((before?bk!==ak:ak==='am'||ak==='pm')&&a.priority!==1&&!t.done&&!(isEvent(t)&&a.time==null)){
+    const np=placePri(ak);
+    if(np!==a.priority){a.priority=np;items.set(id,Object.assign({},t,{priority:np}));touch();setTimeout(render,0)}
+  }
   return {ai:ai,before:before,after:a};
+}
+const AFTERNOON=14*60;
+const placeOf=(day,time)=>time!=null?(time>=AFTERNOON?'pm':'am'):day?'day':'none';
+const placePri=k=>k==='am'?2:k==='pm'?3:4;
+// once (remembered in NOTES Config): every planned task gets the priority of its placement
+function autoPriorityOnce(){
+  if(!TD.on||!loaded||!TD.settings||TD.autoPriDone||!TD.accounts.length||!TD.accounts.every(a=>a.lastOk))return;TD.autoPriDone=true;
+  if(TD.settings.values['Auto priority'])return;
+  let n=0;
+  byKind('task').forEach(([id,t])=>{
+    if(String(id).startsWith('arc:')||t.done||(t.priority||4)===1)return;
+    const ses=items.get('s:'+id),k=ses?placeOf(ses.date,ses.start):t.day?'day':'none';
+    if(k==='none'||(k==='day'&&isEvent(t)))return;
+    const np=placePri(k);if(np!==(t.priority||4)){put(id,Object.assign({},t,{priority:np}));n++}
+  });
+  tdSaveSetting('Auto priority',{applied:tdy()});
+  if(n)toast('Priorities set for '+n+(n===1?' task':' tasks')+': morning P2, from 14:00 P3, no time P4. P1 left as it was.');
 }
 function tdFlushDirty(){
   const ids=[...TD.dirty.keys()];TD.dirty.clear();
@@ -1847,7 +1870,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-09 18:35'.startsWith('__')?'':'2026-12-09 18:35';
+const PPVER='2026-12-09 18:51'.startsWith('__')?'':'2026-12-09 18:51';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
