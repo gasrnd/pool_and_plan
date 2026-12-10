@@ -136,3 +136,12 @@ These tasks are hidden in Pool & Plan. Editing them by hand in Todoist works but
 - Events are left out: they keep the colour of their type (ev, evS, evC, evH) unless they are P1.
 - Applied once to every task with a date (remembered as the `Auto priority` setting in NOTES Config); tasks without a date were left as they were.
 
+## Reminders
+
+Kept as the last line of the task's description, so Todoist never fires them; Pool & Plan sends them through ntfy:
+`⏰ 10m, 90m, 2h, 1d, 1d@18:00, 0d@08:30, 2026-12-12 09:00`
+
+- `10m`, `2h`, `1d`, any number of minutes/hours/days: before the start (needs a time).
+- `Nd@HH:MM`: N days before the task's date (`0d` = on the day) at that time; works for tasks without a time, and follows repeating tasks.
+- `YYYY-MM-DD HH:MM`: at that date and time.
+
