@@ -1532,7 +1532,7 @@ function renderRail(){
     ps.value=st.proj;
     const cur=items.get(st.proj);ps.className='sm'+(cur&&cur.kind==='project'?' bd p'+(cur.color||0):special()&&/@periodic|@labels/.test(st.proj)?' vis':'');
   }
-  const so=$('#sort-sel');if(document.activeElement!==so){so.innerHTML=[['manual','Manual order'],['primanual','Priority + manual'],['timepri','Time + priority + manual'],['priority','By priority']].map(o=>'<option value="'+o[0]+'"'+(st.sort===o[0]?' selected':'')+'>'+o[1]+'</option>').join('');so.value=st.sort;so.title='Sorting for this board'}
+  const so=$('#sort-sel');if(document.activeElement!==so){so.innerHTML=[['manual','Manual order'],['primanual','Priority + manual'],['pritime','Priority + time + manual'],['timepri','Time + priority + manual'],['priority','By priority']].map(o=>'<option value="'+o[0]+'"'+(st.sort===o[0]?' selected':'')+'>'+o[1]+'</option>').join('');so.value=st.sort;so.title='Sorting for this board'}
   $('#flt-unsched').checked=st.unsched;$('#flt-done').checked=st.showDone;
 }
 function lanesDef(){
@@ -1603,6 +1603,7 @@ function laneTasks(lane,all){
   });
   const o=(a,b)=>(a[1].order||0)-(b[1].order||0);
   if(st.sort==='priority'||st.sort==='primanual')list.sort((a,b)=>(a[1].priority||4)-(b[1].priority||4)||o(a,b));
+  else if(st.sort==='pritime'){const k=new Map(list.map(e=>[e[0],whenKey(e[0],e[1])]));list.sort((a,b)=>(a[1].priority||4)-(b[1].priority||4)||k.get(a[0]).localeCompare(k.get(b[0]))||o(a,b))}
   else if(st.sort==='timepri'){const k=new Map(list.map(e=>[e[0],whenKey(e[0],e[1])]));list.sort((a,b)=>k.get(a[0]).localeCompare(k.get(b[0]))||(a[1].priority||4)-(b[1].priority||4)||o(a,b))}
   else list.sort(o);
   return list;
@@ -3436,7 +3437,7 @@ function dropOnLane(id,tg){
   if(t.parentId&&items.has(t.parentId)){put(id,n);return}   // a sub-task keeps its place under its task
   if(tg.before){const b=ord(tg.before),a=ord(tg.prev);n.order=a==null?b-1:(a+b)/2}
   else{const l=ord(tg.last);n.order=l==null?(t.order||0):l+1}
-  if(st.sort==='primanual'){
+  if(st.sort==='primanual'||st.sort==='pritime'){
     const P=x=>{const o=x&&items.get(x);return o?(o.priority||4):null};
     const pp=P(tg.prev),pb=P(tg.before),pl=tg.before?null:P(tg.last);
     const np=pp!=null?pp:pb!=null?pb:pl!=null?pl:(t.priority||4);
