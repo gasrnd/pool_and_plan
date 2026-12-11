@@ -17,6 +17,9 @@
         <TextView android:id="@+id/w_updated"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textSize="11sp" android:textColor="@color/w_mute" />
+        <ImageView android:id="@+id/w_add"
+            android:layout_width="34dp" android:layout_height="34dp" android:padding="5dp"
+            android:src="@drawable/w_add" android:contentDescription="Add a task" />
         <ImageView android:id="@+id/w_refresh"
             android:layout_width="34dp" android:layout_height="34dp" android:padding="7dp"
             android:src="@drawable/w_refresh" android:contentDescription="Refresh" />

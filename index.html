@@ -1467,6 +1467,7 @@ window.ppOpen=(kind,id)=>{
     if(kind==='task'&&items.has(id))openTask(id);
     else if(kind==='list'){st.proj=id;st.view=id.charAt(0)==='@'?'plan':'board';saveUi();render()}
     else if(kind==='day'&&/^\d{4}-\d\d-\d\d$/.test(id)){st.view='plan';focusDay(id)}
+    else if(kind==='new')openTask(null,id&&id.startsWith('b:')&&items.has(id)?{projectId:id}:(id==='@today'||id==='@days')?{day:tdy()}:null);
   };
   if(loaded)go();else{const w=setInterval(()=>{if(loaded){clearInterval(w);go()}},300)}
 };
