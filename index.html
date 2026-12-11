@@ -1882,7 +1882,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-11 15:47'.startsWith('__')?'':'2026-12-11 15:47';
+const PPVER='2026-12-11 15:48'.startsWith('__')?'':'2026-12-11 15:48';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
