@@ -119,7 +119,9 @@ ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:3px;c
 body[data-view="board"] #side>.railrow{display:none}
 body[data-view="board"] #main{margin-top:12px}
 .railopts{display:flex;gap:6px;align-items:center;min-width:0}
-header.top>.railopts{margin-left:12px}
+header.top>.railopts{margin-left:6px}
+header.top>#btn-new-task{margin-left:12px}
+.railrow #btn-new-task,header.top>#btn-new-task{flex:none;padding:3px 10px;font-size:12px;white-space:nowrap}
 header.top>.railopts #sort-sel,header.top>.railopts .chk{font-size:13px}
 #main.plan #side{padding-left:8px}
 #index .ix{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;border-radius:7px;padding:5px 8px;color:var(--ink);font:inherit;cursor:pointer}
@@ -146,6 +148,8 @@ header.top>.railopts #sort-sel,header.top>.railopts .chk{font-size:13px}
 .railrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .railrow select.sm{flex:1 1 0;width:auto;min-width:0;padding:3px 4px;font-size:12px}
 .railopts #sort-sel{flex:0 1 auto;max-width:13em;min-width:6em}
+#side .railopts #sort-sel{flex:none;width:9.5em;min-width:9.5em}
+#side>.railrow>.railopts{flex:0 0 auto}
 #proj-sel.bd,#proj-sel option.bd{color:var(--pc)}
 #proj-sel.vis,#proj-sel option.vis{color:var(--mute)}
 #proj-sel option{font-weight:600}
@@ -1516,10 +1520,11 @@ function renderIndex(){
     '<div class="ixh"></div>'+item('','inbox','Inbox','',count(''))+
     (TD.on&&(TD.hiddenBoards||[]).length?'<div class="ixh"><span>Hidden</span></div>'+TD.hiddenBoards.map(n=>'<div class="ixrow ixhid"><span class="ix vis">'+ic('eyeoff')+'<span>'+esc(n)+'</span></span><button type="button" class="ixshow" data-act="showBoard" data-v="'+esc(n)+'">Show</button></div>').join(''):'');
 }
+// New task sits just left of the sorting: in Plan right after the board's drop-down, in Board in the header
 function placeRailOpts(){
-  const ro=$('#railopts'),tabs=$('header.top>.tabs'),row=$('#side>.railrow');if(!ro||!tabs||!row)return;
-  if(st.view==='board'){if(ro.previousElementSibling!==tabs)tabs.after(ro)}
-  else if(ro.parentNode!==row)row.appendChild(ro);
+  const ro=$('#railopts'),nt=$('#btn-new-task'),tabs=$('header.top>.tabs'),row=$('#side>.railrow'),ps=$('#proj-sel');if(!ro||!tabs||!row)return;
+  if(st.view==='board'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(ro.previousElementSibling!==(nt||tabs))(nt||tabs).after(ro)}
+  else{if(nt&&nt.previousElementSibling!==ps)ps.after(nt);if(ro.previousElementSibling!==(nt||ps))(nt||ps).after(ro)}
 }
 function renderRail(){
   placeRailOpts();
