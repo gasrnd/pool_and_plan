@@ -328,6 +328,7 @@ a.lk:hover{text-decoration-thickness:2px}
 .blk.preview{background:color-mix(in srgb,var(--accent) 22%,transparent);border:1px dashed var(--accent);color:var(--ink);pointer-events:none;left:2px;right:2px}
 .ck{position:absolute;left:4px;top:3px;width:15px;height:15px;padding:0;border-radius:50%;border:2px solid var(--prc,var(--mute));background:color-mix(in srgb,var(--prc,var(--mute)) 30%,var(--surface));font-size:9px;line-height:1;color:var(--ink)}
 .rs{position:absolute;left:0;right:0;bottom:0;height:6px;cursor:ns-resize}
+.rs.rs-t{top:0;bottom:auto;height:5px;left:22px}
 #zones{display:none;min-height:0;min-width:0;gap:14px}
 #main.zones{grid-template-columns:minmax(0,1fr)}
 #main.zones #side,#main.zones #cal{display:none}
@@ -1754,7 +1755,7 @@ function blockHtml(b,k){
   const style='top:'+top+'px;height:'+h+'px;left:calc('+(b.c*w)+'% + 1px);width:calc('+w+'% - 3px)';
   const hours='<div class="blk-h">'+hm(it.start)+'–'+hm(it.start+it.dur)+(it.repeat?' ↻':'')+'</div>';
   const attrs='data-id="'+b.id+'" data-date="'+k+'" tabindex="0" role="button" style="'+style+'"';
-  if(it.kind==='event')return '<div class="blk ev" '+attrs+'><div class="blk-t">'+fmt(it.title)+'</div>'+hours+'<div class="rs"></div></div>';
+  if(it.kind==='event')return '<div class="blk ev" '+attrs+'><div class="blk-t">'+fmt(it.title)+'</div>'+hours+'<div class="rs rs-t"></div><div class="rs"></div></div>';
   const i=sesInfo(it,k),t=items.get(it.taskId)||{};
   // labels, attachments, repeat and reminders, when the block is tall enough (about 70 minutes or more)
   const labs=t.labels||[],att=(t.attachments||[]).length,rem=(t.reminders||[]).length;
@@ -1765,7 +1766,7 @@ function blockHtml(b,k){
   const ec=evCat(t);
   return '<div class="blk se p'+i.color+' pr'+i.pr+(ec?' evc'+ec:'')+(i.done?' is-done':'')+'" '+attrs+'>'+
     '<button class="ck" data-act="toggleSes" data-id="'+b.id+'" data-date="'+k+'" aria-label="Mark time block done">'+(sesDone(it,k)?'✓':'')+'</button>'+
-    '<div class="blk-t">'+fmt(i.title)+'</div>'+hrs+meta+'<div class="rs"></div></div>';
+    '<div class="blk-t">'+fmt(i.title)+'</div>'+hrs+meta+'<div class="rs rs-t"></div><div class="rs"></div></div>';
 }
 function renderCal(){
   const cal=$('#cal'),keepT=cal.scrollTop,keepL=cal.scrollLeft;
@@ -1974,7 +1975,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-13 11:45'.startsWith('__')?'':'2026-12-13 11:45';
+const PPVER='2026-12-13 12:12'.startsWith('__')?'':'2026-12-13 12:12';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -3453,7 +3454,7 @@ document.addEventListener('pointerdown',e=>{
   const base={x:e.clientX,y:e.clientY,moved:false,touch:touch};
   if(blk){
     const it=items.get(blk.dataset.id);if(!it)return;
-    drag=Object.assign(base,{type:!touch&&t.closest('.rs')?'resize':'move',id:blk.dataset.id,el:blk,occ:blk.dataset.date,date:blk.dataset.date,start:it.start,dur:it.dur,offY:e.clientY-blk.getBoundingClientRect().top});
+    drag=Object.assign(base,{type:!touch&&t.closest('.rs')?(t.closest('.rs-t')?'resizeTop':'resize'):'move',id:blk.dataset.id,el:blk,occ:blk.dataset.date,date:blk.dataset.date,start:it.start,dur:it.dur,offY:e.clientY-blk.getBoundingClientRect().top});
   }else if(tchip)drag=Object.assign(base,{type:'card',id:tchip.dataset.task,clickId:tchip.dataset.task,el:tchip});
   else if(card&&t.closest('.sub[data-task]')){const sb=t.closest('.sub[data-task]');drag=Object.assign(base,{type:'card',id:sb.dataset.task,clickId:sb.dataset.task,el:sb})}
   else if(card)drag=Object.assign(base,{type:'card',id:card.dataset.task,clickId:t.closest('[data-task]').dataset.task,el:card});
@@ -3603,6 +3604,11 @@ function dragMove(cx,cy){
     if(d.el.parentNode!==c)c.appendChild(d.el);
     d.el.style.left='1px';d.el.style.width='calc(100% - 3px)';d.el.style.top=((d.start-S0)/60*H)+'px';d.el.style.zIndex=5;
     const h=d.el.querySelector('.blk-h');if(h)h.textContent=hm(d.start)+'–'+hm(d.start+d.dur);
+  }else if(d.type==='resizeTop'){
+    const end=d.end!=null?d.end:(d.end=d.start+d.dur);
+    d.start=clamp(snap(minAt(d.el.parentNode,e.clientY)),S0,end-15);d.dur=end-d.start;
+    d.el.style.top=((d.start-S0)/60*H)+'px';d.el.style.height=(d.dur/60*H)+'px';
+    const h=d.el.querySelector('.blk-h');if(h)h.textContent=hm(d.start)+'–'+hm(d.start+d.dur);
   }else if(d.type==='resize'){
     d.dur=clamp(snap(minAt(d.el.parentNode,e.clientY))-d.start,15,Math.max(15,E0-d.start));
     d.el.style.height=(d.dur/60*H)+'px';
@@ -3695,7 +3701,7 @@ function endDrag(e,cancelled){
     return;
   }
   pendingRender=false;
-  if(d.type==='move'||d.type==='resize'){
+  if(d.type==='move'||d.type==='resize'||d.type==='resizeTop'){
     const it=items.get(d.id);if(!it){render();return}
     const n=Object.assign({},it,{start:d.start,dur:d.dur});
     if(it.repeat){if(d.date!==d.occ)toast('Repeating time blocks keep their days. Only the time changed.')}else n.date=d.date;
