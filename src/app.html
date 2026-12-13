@@ -2201,7 +2201,7 @@ function searchOpen(id){const q=$('#q');q.value='';searchRender();q.blur();if(id
 })();
 
 /* ---------- faster sideways scrolling on the board (trackpad swipes and Shift + wheel); up/down is left alone ---------- */
-const HSPEED=1.8;
+const HSPEED=1.3;
 $('#board').addEventListener('wheel',e=>{
   const b=e.currentTarget;if(b.scrollWidth<=b.clientWidth+1||e.ctrlKey)return;
   let dx=e.deltaX,dy=e.deltaY;
