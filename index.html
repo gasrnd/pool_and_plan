@@ -136,6 +136,8 @@ body[data-view="board"] #main{margin-top:12px}
 header.top>.railopts{margin-left:6px}
 header.top>#btn-new-task{margin-left:12px}
 .railrow #btn-new-task,header.top>#btn-new-task{flex:none;padding:3px 10px;font-size:12px;white-space:nowrap}
+#btn-mic{flex:none;padding:3px 7px;line-height:0}#btn-mic svg{width:15px;height:15px}
+#btn-mic.on{background:var(--pri1);color:#fff;border-color:var(--pri1)}
 header.top>.railopts #sort-sel,header.top>.railopts .chk{font-size:13px}
 #main.plan #side{padding-left:8px}
 #index .ix{display:flex;align-items:center;gap:9px;width:100%;text-align:left;background:none;border:0;border-radius:7px;padding:5px 8px;color:var(--ink);font:inherit;cursor:pointer}
@@ -450,6 +452,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
     <button data-act="pomoClick" id="pomo" class="pomo" hidden></button>
     <div class="search" role="search"><input type="search" id="q" placeholder="Search" aria-label="Search tasks" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="q-res" aria-autocomplete="list"><div id="q-res" role="listbox" aria-label="Matching tasks" hidden></div></div>
     <button data-act="newTask" id="btn-new-task">New task</button>
+    <button data-act="dictate" id="btn-mic" aria-label="Dictate a task" title="Dictate a task" hidden></button>
     <button data-act="rules" id="btn-rules">Rules</button>
     <div class="tabs" id="span-tabs" aria-label="Calendar range">
       <button class="tab" data-act="span" data-v="day" id="span-day">1</button>
@@ -570,7 +573,7 @@ const nid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const dayLabel=k=>pdate(k).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
 function dateName(k){const t=tdy();return k===t?'Today':k===ymd(addDays(new Date(),1))?'Tomorrow':dayLabel(k)}
 function dateClass(k){const t=tdy();return k<t?'c-late':k===t?'c-today':k===ymd(addDays(new Date(),1))?'c-tom':'c-week'}
-const ICONS={clip:'<path d="M13 7.5l-5.2 5.2a3 3 0 0 1-4.3-4.3L9 2.9a2 2 0 0 1 2.9 2.9l-5.4 5.4a1 1 0 0 1-1.4-1.4L10 4.9"/>',eyeoff:'<path d="M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z"/><circle cx="8" cy="8" r="1.8"/><path d="M2.5 13.5l11-11"/>',inbox:'<path d="M2 9.5l1.8-6.2A1 1 0 0 1 4.8 2.5h6.4a1 1 0 0 1 1 .8L14 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.5" r="1.3" fill="currentColor" stroke="none"/>',upcoming:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3M5 10h2M9 10h2M5 12h2"/>',hash:'<path d="M6 2.5L4.5 13.5M11.5 2.5L10 13.5M3 6h10.5M2.5 10h10.5"/>',cal:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/>',clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',flag:'<path d="M3 14.5V2M3 2.5h9l-2 3 2 3H3"/>',rep:'<path d="M2.5 7a5.5 5.5 0 0 1 10-2.5M13 1.5v3.2H9.8M13.5 9a5.5 5.5 0 0 1-10 2.5M3 14.5v-3.2h3.2"/>',bell:'<path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11zM6.5 14.5h3"/>',sub:'<path d="M4 2v6a3 3 0 0 0 3 3h5M10 8.5l2.5 2.5L10 13.5"/>',note:'<path d="M3 4h10M3 8h10M3 12h6"/>',tag:'<path d="M2 2.5h5.5l6.5 6.5-5 5L2.5 7.5z"/>'};
+const ICONS={mic:'<rect x="6" y="1.8" width="4" height="7.6" rx="2"/><path d="M3.6 7.6a4.4 4.4 0 0 0 8.8 0M8 12v2.4M5.6 14.4h4.8"/>',clip:'<path d="M13 7.5l-5.2 5.2a3 3 0 0 1-4.3-4.3L9 2.9a2 2 0 0 1 2.9 2.9l-5.4 5.4a1 1 0 0 1-1.4-1.4L10 4.9"/>',eyeoff:'<path d="M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z"/><circle cx="8" cy="8" r="1.8"/><path d="M2.5 13.5l11-11"/>',inbox:'<path d="M2 9.5l1.8-6.2A1 1 0 0 1 4.8 2.5h6.4a1 1 0 0 1 1 .8L14 9.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M2 9.5h3.5l1 1.5h3l1-1.5H14"/>',today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.5" r="1.3" fill="currentColor" stroke="none"/>',upcoming:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3M5 10h2M9 10h2M5 12h2"/>',hash:'<path d="M6 2.5L4.5 13.5M11.5 2.5L10 13.5M3 6h10.5M2.5 10h10.5"/>',cal:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 7h12M5 1.5v3M11 1.5v3"/>',clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',flag:'<path d="M3 14.5V2M3 2.5h9l-2 3 2 3H3"/>',rep:'<path d="M2.5 7a5.5 5.5 0 0 1 10-2.5M13 1.5v3.2H9.8M13.5 9a5.5 5.5 0 0 1-10 2.5M3 14.5v-3.2h3.2"/>',bell:'<path d="M4 11V7.5a4 4 0 0 1 8 0V11l1.5 1.5h-11zM6.5 14.5h3"/>',sub:'<path d="M4 2v6a3 3 0 0 0 3 3h5M10 8.5l2.5 2.5L10 13.5"/>',note:'<path d="M3 4h10M3 8h10M3 12h6"/>',tag:'<path d="M2 2.5h5.5l6.5 6.5-5 5L2.5 7.5z"/>'};
 const ic=n=>'<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[n]+'</svg>';
 function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7)+3);const f=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-f)/864e5-3+((f.getUTCDay()+6)%7))/7)}
 function durText(m){const h=Math.floor(m/60),r=m%60;return (h?h+' h':'')+(h&&r?' ':'')+(r?r+' min':'')||'0 min'}
@@ -1461,12 +1464,65 @@ if(ANDROID&&SNAPMODE){
     }
   },500);
 }
+/* ---------- dictation ----------
+   The mic next to New task (and in the list widget): the phone's own speech recognizer in the Android app, the browser's in
+   Chrome and Edge. What was heard is shown to check; Todoist's quick add then reads dates, times, p1–p4 and @labels from it,
+   and the task goes to the list chosen (the widget's list, or the board on screen). */
+const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
+const canDictate=()=>!!((ANDROID&&typeof window.PPAndroid.dictate==='function')||SpeechRec);
+function startDictation(key){
+  key=key||st.proj;
+  if(ANDROID&&typeof window.PPAndroid.dictate==='function'){try{window.PPAndroid.dictate(key)}catch(e){toast('Dictation isn\u2019t available here.')}return}
+  if(!SpeechRec){toast('Dictation needs Chrome or Edge, or the Android app.');return}
+  const r=new SpeechRec(),b=$('#btn-mic');r.lang=navigator.language||'es-ES';r.interimResults=false;r.maxAlternatives=1;
+  r.onresult=e=>{const tx=e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript;if(tx)window.ppDictated(tx,key)};
+  r.onerror=e=>toast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Allow the microphone for this site to dictate.':e.error==='no-speech'?'Didn\u2019t hear anything.':'Dictation stopped ('+e.error+').');
+  r.onend=()=>{if(b)b.classList.remove('on')};
+  try{r.start();if(b)b.classList.add('on');toast('Listening\u2026 say the task.')}catch(e){toast('Dictation couldn\u2019t start.')}
+}
+window.ppDictated=(text,key)=>{const go=()=>openDictated(String(text||''),key||st.proj);if(loaded)go();else{const w=setInterval(()=>{if(loaded){clearInterval(w);go()}},300)}};
+function openDictated(text,key){
+  const projs=byKind('project').sort(byOrder),pid=key&&String(key).startsWith('b:')&&items.has(key)?key:'';
+  curTask=null;reopen=null;
+  openDlg('New task from voice',
+    '<label class="fld"><span>What you said</span><textarea name="text" id="dv-text" rows="3">'+esc(text)+'</textarea></label>'+
+    '<div class="hint">Todoist reads dates and times (\u201cma\u00f1ana a las 10\u201d, \u201cnext Friday 5pm\u201d), p1\u2013p4 and @labels from the text. Saying #project puts it there instead.</div>'+
+    '<label class="fld"><span>Location</span>'+locSelect(projs,pid,'')+'</label>'+
+    (key==='@today'?'<label class="chkrow"><input type="checkbox" name="today" checked> Today, if no date is said</label>':''),
+    fd=>{const tx=String(fd.get('text')||'').trim();if(!tx){toast('Nothing to add.');return false}
+      dictateSave(tx,String(fd.get('loc')||'|'),fd.get('today')==='on')});
+  setTimeout(()=>{const t=$('#dv-text');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},50);
+}
+async function dictateSave(text,loc,today){
+  const i=loc.indexOf('|'),pid=i<0?loc:loc.slice(0,i),sid=i<0?'':loc.slice(i+1);
+  const ai=sid?(accOfKey(sid)??0):0,acc=TD.accounts[ai];
+  if(!TD.on||!acc){toast('Connect a Todoist account first.');return}
+  const had=new Set(acc.raw.items.keys());let id=null;
+  try{
+    const r=await fetch('https://api.todoist.com/api/v1/tasks/quick',{method:'POST',headers:{Authorization:'Bearer '+acc.token,'Content-Type':'application/json'},body:JSON.stringify({text:text})});
+    if(!r.ok){toast('Todoist didn\u2019t accept it ('+r.status+').');return}
+    const j=await r.json().catch(()=>null);if(j&&j.id)id=String(j.id);
+  }catch(e){toast('Couldn\u2019t reach Todoist. Check the connection and try again.');return}
+  for(let n=0;n<20&&(TD.busy||TD.sending||TD.queue.length||TD.dirty.size);n++)await new Promise(r=>setTimeout(r,300));
+  await tdSync(false);
+  if(!id)id=[...acc.raw.items.keys()].find(k=>!had.has(k))||null;
+  const t=id&&items.get(id);
+  if(!t){toast('Added to Todoist.');return}
+  const n=Object.assign({},t);
+  if(!/(^|\s)#\S/.test(text)){n.projectId=pid;n.sectionId=sid}   // a #project said aloud wins
+  const ses=items.get('s:'+id);
+  if(today&&!ses&&!n.day)n.day=tdy();
+  if(ses&&(n.priority||4)!==1&&!isEvent(n))n.priority=placePri(placeOf(ses.date,ses.start));
+  put(id,n);
+  toast('\u201c'+plainText(n.title)+'\u201d added.');
+}
 // the app opens a task, a list or a day when a widget is tapped
 window.ppOpen=(kind,id)=>{
   const go=()=>{
     if(kind==='task'&&items.has(id))openTask(id);
     else if(kind==='list'){st.proj=id;st.view=id.charAt(0)==='@'?'plan':'board';saveUi();render()}
     else if(kind==='day'&&/^\d{4}-\d\d-\d\d$/.test(id)){st.view='plan';focusDay(id)}
+    else if(kind==='dictate')startDictation(id);
     else if(kind==='new')openTask(null,id&&id.startsWith('b:')&&items.has(id)?{projectId:id}:(id==='@today'||id==='@days')?{day:tdy()}:null);
   };
   if(loaded)go();else{const w=setInterval(()=>{if(loaded){clearInterval(w);go()}},300)}
@@ -1541,11 +1597,13 @@ function renderIndex(){
 // New task sits just left of the sorting: in Plan right after the board's drop-down, in Board in the header
 function placeRailOpts(){
   const ro=$('#railopts'),nt=$('#btn-new-task'),tabs=$('header.top>.tabs'),row=$('#side>.railrow'),ps=$('#proj-sel');if(!ro||!tabs||!row)return;
-  if(st.view==='board'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(ro.previousElementSibling!==(nt||tabs))(nt||tabs).after(ro)}
-  else{if(nt&&nt.previousElementSibling!==ps)ps.after(nt);if(ro.previousElementSibling!==(nt||ps))(nt||ps).after(ro)}
+  const mic=$('#btn-mic'),last=mic||nt;
+  if(st.view==='board'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||tabs))(last||tabs).after(ro)}
+  else{if(nt&&nt.previousElementSibling!==ps)ps.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||ps))(last||ps).after(ro)}
 }
 function renderRail(){
   placeRailOpts();
+  {const m=$('#btn-mic');if(m){if(!m.firstChild)m.innerHTML=ic('mic');m.hidden=!canDictate()}}
   const projs=byKind('project').sort(byOrder);
   if(st.proj==='*'||(!special()&&st.proj!==''&&!items.has(st.proj)&&loaded))st.proj='@today';
   const ps=$('#proj-sel');
@@ -1888,7 +1946,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-13 09:23'.startsWith('__')?'':'2026-12-13 09:23';
+const PPVER='2026-12-13 09:33'.startsWith('__')?'':'2026-12-13 09:33';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -3208,6 +3266,7 @@ const ACT={
   prev:()=>{stepAnchor(-1);render()},
   next:()=>{stepAnchor(1);render()},
   today:()=>{st.anchor=new Date();render();if(st.span!=='month')$('#cal').scrollTop=Math.max(0,(new Date().getHours()-8)*H)},
+  dictate:()=>startDictation(st.proj),
   newTask:()=>openTask(null,st.proj==='@today'?{day:tdy()}:null),
   rules:()=>openRules(),
   editList:(b,id)=>{const pid=id||curPid();if(pid)openProject(pid);else toast('Pick one of your own sections in the menu first.')},

@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.speech.RecognizerIntent
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
         const val START = "https://$HOST$BASE/?app=1"
         const val SNAPSHOT = "https://$HOST$BASE/?snapshot=1"
         private const val PICK_FILES = 7
+        private const val DICTATE = 8
 
         /** True while the app is on screen: it keeps the widgets' picture fresh itself. */
         @Volatile var onScreen = false
@@ -46,8 +48,25 @@ class MainActivity : Activity() {
         val kind = i?.getStringExtra("open") ?: return
         val id = i.getStringExtra("id") ?: return
         i.removeExtra("open")
-        val js = "window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + ")"
-        if (pageReady) web.evaluateJavascript(js, null) else pendingJs = js
+        if (kind == "dictate") { startDictation(id); return }
+        runJs("window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + ")")
+    }
+
+    private fun runJs(js: String) { if (pageReady) web.evaluateJavascript(js, null) else pendingJs = js }
+
+    /** Dictation: the phone's own speech recognizer; what it heard goes to the page to check and save. */
+    private var dictateKey = ""
+    private fun startDictation(key: String) {
+        dictateKey = key
+        try {
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say the task")
+            @Suppress("DEPRECATION")
+            startActivityForResult(i, DICTATE)
+        } catch (_: Exception) {
+            runJs("window.toast&&toast('This phone has no speech recognition installed.')")
+        }
     }
 
     private lateinit var web: WebView
@@ -80,7 +99,7 @@ class MainActivity : Activity() {
             // lets the site know it runs inside the app (for the widgets later)
             userAgentString = "$userAgentString PoolPlanAndroid/${BuildConfig.VERSION_NAME}"
         }
-        web.addJavascriptInterface(PPBridge(applicationContext), "PPAndroid")
+        web.addJavascriptInterface(PPBridge(applicationContext, null) { key -> runOnUiThread { startDictation(key) } }, "PPAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -150,6 +169,11 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == DICTATE) {
+            val heard = if (resultCode == RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
+            if (!heard.isNullOrBlank()) runJs("window.ppDictated&&ppDictated(" + JSONObject.quote(heard) + "," + JSONObject.quote(dictateKey) + ")")
+            return
+        }
         if (requestCode == PICK_FILES) {
             fileCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             fileCallback = null

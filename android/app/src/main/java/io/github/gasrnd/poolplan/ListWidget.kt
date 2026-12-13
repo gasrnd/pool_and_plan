@@ -55,6 +55,9 @@ class ListWidget : AppWidgetProvider() {
             // + opens the app on a new task for this list (dated today for Today and Upcoming, in the board for a board)
             rv.setOnClickPendingIntent(R.id.w_add,
                 PendingIntent.getActivity(c, 300000 + id, MainActivity.openIntent(c, "new", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            // the mic: dictate a task for this list
+            rv.setOnClickPendingIntent(R.id.w_mic,
+                PendingIntent.getActivity(c, 350000 + id, MainActivity.openIntent(c, "dictate", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             rv.setOnClickPendingIntent(R.id.w_refresh,
                 PendingIntent.getBroadcast(c, 200000 + id, Intent(c, ListWidget::class.java).setAction(ACTION_REFRESH), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             m.updateAppWidget(id, rv)
