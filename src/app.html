@@ -137,7 +137,7 @@ header.top>#btn-new-task{margin-left:12px}
 #ctx .ctxp.pr1 .ic path,#ctx .ctxp.pr2 .ic path,#ctx .ctxp.pr3 .ic path{fill:currentColor;fill-opacity:.25}
 #ctx .ctx-del,#ctx .ctx-del .ic{color:var(--pri1)}#ctx .ctx-del.sure{background:var(--pri1);color:#fff}#ctx .ctx-del.sure .ic{color:#fff}
 #ctx .ctx-q{margin:2px 2px 6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--bg);color:var(--fg)}
-#ctx .ctx-mv{max-height:300px;overflow:auto;display:flex;flex-direction:column}
+#ctx .ctx-mv{max-height:300px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 #ctx .ctx-mv .ind{padding-left:26px}#ctx .ctx-mv .on{font-weight:600}
 #btn-mic{flex:none;padding:3px 7px;line-height:0}#btn-mic svg{width:15px;height:15px}
 #btn-mic.on{background:var(--pri1);color:#fff;border-color:var(--pri1)}
@@ -3569,7 +3569,7 @@ document.addEventListener('click',e=>{
   else if(a==='del'){delTask(id);toast('Deleted “'+plainText(t.title)+'”.')}
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ctx'))closeCtx()});
-window.addEventListener('scroll',closeCtx,true);window.addEventListener('resize',closeCtx);
+window.addEventListener('scroll',e=>{const t=e.target;if(t&&t.closest&&t.closest('#ctx'))return;closeCtx()},true);window.addEventListener('resize',closeCtx);
 function autoScroll(x,y){
   [$('#cal'),$('#board')].forEach(el=>{
     const r=el.getBoundingClientRect(),m=30;if(!r.width||x<r.left||x>r.right||y<r.top||y>r.bottom)return;
