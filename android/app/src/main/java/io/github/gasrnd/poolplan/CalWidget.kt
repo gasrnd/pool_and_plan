@@ -94,8 +94,6 @@ class CalWidget : AppWidgetProvider() {
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("mode", md)
                 rv.setOnClickPendingIntent(view, PendingIntent.getBroadcast(c, 700000 + id * 10 + i, tap, IMM))
             }
-            rv.setOnClickPendingIntent(R.id.cal_refresh, PendingIntent.getBroadcast(c, 300000 + id,
-                Intent(c, CalWidget::class.java).setAction(ACTION_REFRESH), IMM))
             rv.setTextViewText(R.id.cal_updated, Widgets.updatedText(c))
             val today = LocalDate.now()
             rv.setTextViewText(R.id.cal_title,

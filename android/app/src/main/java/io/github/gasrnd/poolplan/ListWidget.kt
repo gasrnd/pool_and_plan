@@ -49,7 +49,7 @@ class ListWidget : AppWidgetProvider() {
             val rowTap = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             rv.setPendingIntentTemplate(R.id.w_list,
                 PendingIntent.getActivity(c, id, rowTap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
-            // the title opens the whole list; the arrow asks for fresh data now
+            // the title opens the whole list (opening the app also refreshes the widget)
             rv.setOnClickPendingIntent(R.id.w_head,
                 PendingIntent.getActivity(c, 100000 + id, MainActivity.openIntent(c, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             // + opens the app on a new task for this list (dated today for Today and Upcoming, in the board for a board)
@@ -58,8 +58,6 @@ class ListWidget : AppWidgetProvider() {
             // the mic: dictate a task for this list
             rv.setOnClickPendingIntent(R.id.w_mic,
                 PendingIntent.getActivity(c, 350000 + id, MainActivity.openIntent(c, "dictate", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            rv.setOnClickPendingIntent(R.id.w_refresh,
-                PendingIntent.getBroadcast(c, 200000 + id, Intent(c, ListWidget::class.java).setAction(ACTION_REFRESH), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             m.updateAppWidget(id, rv)
         }
     }

@@ -121,7 +121,9 @@ body[data-view="board"] #main{margin-top:12px}
 .railopts{display:flex;gap:6px;align-items:center;min-width:0}
 header.top>.railopts{margin-left:6px}
 header.top>#btn-new-task{margin-left:12px}
-.railrow #btn-new-task,header.top>#btn-new-task{flex:none;padding:3px 10px;font-size:12px;white-space:nowrap}
+#btn-new-task{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:var(--accent);border:1px solid var(--accent);color:#fff;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#btn-new-task:hover{filter:brightness(1.08)}
+#btn-new-task svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 #ctx{position:fixed;z-index:60;width:250px;background:var(--panel,var(--bg));border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:5px;display:flex;flex-direction:column;font-size:13px}
 #ctx button{all:unset;box-sizing:border-box;cursor:pointer;color:var(--fg);border-radius:6px}
 #ctx .ctx-i{display:flex;align-items:center;gap:10px;padding:6px 10px}
@@ -452,7 +454,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
   <div class="tools">
     <button data-act="pomoClick" id="pomo" class="pomo" hidden></button>
     <div class="search" role="search"><input type="search" id="q" placeholder="Search" aria-label="Search tasks" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="q-res" aria-autocomplete="list"><div id="q-res" role="listbox" aria-label="Matching tasks" hidden></div></div>
-    <button data-act="newTask" id="btn-new-task">New task</button>
+    <button data-act="newTask" id="btn-new-task" aria-label="New task" title="New task"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg></button>
     <button data-act="dictate" id="btn-mic" aria-label="Dictate a task" title="Dictate a task" hidden></button>
     <button data-act="rules" id="btn-rules">Rules</button>
     <div class="tabs" id="span-tabs" aria-label="Calendar range">
@@ -1468,6 +1470,8 @@ function androidSnap(force){
   return true;
 }
 function androidSnapSoon(){if(!ANDROID)return;clearTimeout(snapTimer);snapTimer=setTimeout(androidSnap,1200)}
+// coming back to the app: hand the widgets a fresh picture once the sync has had time to land (even if nothing changed, so their time stamp moves)
+document.addEventListener('visibilitychange',()=>{if(!ANDROID||document.hidden)return;clearTimeout(snapTimer);snapTimer=setTimeout(()=>androidSnap(true),4000)});
 if(ANDROID&&SNAPMODE){
   const t0=Date.now(),w=setInterval(()=>{
     const synced=TD.accounts.length&&TD.accounts.every(a=>a.lastOk>=t0);
@@ -1606,11 +1610,11 @@ function renderIndex(){
     '<div class="ixh"></div>'+item('','inbox','Inbox','',count(''))+
     (TD.on&&(TD.hiddenBoards||[]).length?'<div class="ixh"><span>Hidden</span></div>'+TD.hiddenBoards.map(n=>'<div class="ixrow ixhid"><span class="ix vis">'+ic('eyeoff')+'<span>'+esc(n)+'</span></span><button type="button" class="ixshow" data-act="showBoard" data-v="'+esc(n)+'">Show</button></div>').join(''):'');
 }
-// New task sits just left of the sorting: in Plan right after the board's drop-down, in Board in the header
+// The + (New task) sits just left of the sorting: in Plan right after the board's drop-down, in Board and Routine in the header
 function placeRailOpts(){
   const ro=$('#railopts'),nt=$('#btn-new-task'),tabs=$('header.top>.tabs'),row=$('#side>.railrow'),ps=$('#proj-sel');if(!ro||!tabs||!row)return;
   const mic=$('#btn-mic'),last=mic||nt;
-  if(st.view==='board'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||tabs))(last||tabs).after(ro)}
+  if(st.view==='board'||st.view==='zones'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||tabs))(last||tabs).after(ro)}
   else{if(nt&&nt.previousElementSibling!==ps)ps.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||ps))(last||ps).after(ro)}
 }
 function renderRail(){

@@ -7,13 +7,17 @@
     <LinearLayout android:id="@+id/w_head"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/w_title"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="17sp" android:textStyle="bold" android:textColor="@color/w_text"
-            android:maxLines="1" android:ellipsize="end" android:text="Today" />
-        <TextView android:id="@+id/w_count"
+        <LinearLayout
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:paddingStart="6dp" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" />
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <TextView android:id="@+id/w_title"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="17sp" android:textStyle="bold" android:textColor="@color/w_text"
+                android:maxLines="1" android:ellipsize="end" android:text="Today" />
+            <TextView android:id="@+id/w_count"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:paddingStart="6dp" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" />
+        </LinearLayout>
         <TextView android:id="@+id/w_updated"
             android:layout_width="wrap_content" android:layout_height="wrap_content"
             android:textSize="11sp" android:textColor="@color/w_mute" />
@@ -21,11 +25,10 @@
             android:layout_width="34dp" android:layout_height="34dp" android:padding="6dp"
             android:src="@drawable/w_mic" android:contentDescription="Dictate a task" />
         <ImageView android:id="@+id/w_add"
-            android:layout_width="34dp" android:layout_height="34dp" android:padding="5dp"
+            android:layout_width="32dp" android:layout_height="32dp" android:padding="5dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/w_add_bg"
             android:src="@drawable/w_add" android:contentDescription="Add a task" />
-        <ImageView android:id="@+id/w_refresh"
-            android:layout_width="34dp" android:layout_height="34dp" android:padding="7dp"
-            android:src="@drawable/w_refresh" android:contentDescription="Refresh" />
     </LinearLayout>
 
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">

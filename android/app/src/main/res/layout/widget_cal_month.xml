@@ -23,8 +23,6 @@
         <TextView android:id="@+id/mm" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="M" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
-        <ImageView android:id="@+id/cal_refresh" android:layout_width="32dp" android:layout_height="32dp" android:padding="7dp"
-            android:src="@drawable/w_refresh" android:contentDescription="Refresh" />
     </LinearLayout>
     <TextView android:id="@+id/cal_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="end" android:paddingEnd="8dp" android:textSize="10sp" android:textColor="@color/w_mute" />
