@@ -742,7 +742,7 @@ function tdBuildInner(){TD.buildError='';
     a.raw.items.forEach(t=>{
       const x=P.fromTodoist(t,S);if(x.view==='config'||x.view==='hidden'||x.view==='archive')return;
       if(arcHas(t))return;                         // already in the event archive (the original is being completed)
-      if(x.view==='inbox'&&ai>0)return;            // only the main account's Inbox is shown
+      // every account's Inbox is shown together (tasks dictated in Claude land in gas_rnd's); each task stays in its own account
       const list=x.listKey?S.listsByKey.get(x.listKey):null;
       if(list&&hiddenB.has(list.board))return;     // hidden board: its tasks stay out of every view
       const rs=remSplit(x.notes);
