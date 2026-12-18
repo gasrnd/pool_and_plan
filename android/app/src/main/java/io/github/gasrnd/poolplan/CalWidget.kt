@@ -60,7 +60,7 @@ class CalWidget : AppWidgetProvider() {
 
         private fun tint(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
         private fun open(c: Context, code: Int, kind: String, id: String) =
-            PendingIntent.getActivity(c, code, MainActivity.openIntent(c, kind, id), IMM)
+            PendingIntent.getActivity(c, code, MainActivity.openIntent(c, kind, id, "cal"), IMM)
 
         fun update(c: Context, m: AppWidgetManager, id: Int) {
             val o = m.getAppWidgetOptions(id)

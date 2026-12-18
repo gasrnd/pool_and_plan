@@ -34,10 +34,11 @@ class MainActivity : Activity() {
         @Volatile var onScreen = false
 
         /** Opens the app on a task, a list or a day (used by the widgets). */
-        fun openIntent(c: Context, kind: String, id: String): Intent =
+        /** from: which widget asked ("list" opens the app in Board on that list, "cal" in Plan with the calendar). */
+        fun openIntent(c: Context, kind: String, id: String, from: String = "", list: String = ""): Intent =
             Intent(c, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra("open", kind).putExtra("id", id)
+                .putExtra("open", kind).putExtra("id", id).putExtra("from", from).putExtra("list", list)
     }
 
     private var pageReady = false
@@ -47,9 +48,14 @@ class MainActivity : Activity() {
     private fun handle(i: Intent?) {
         val kind = i?.getStringExtra("open") ?: return
         val id = i.getStringExtra("id") ?: return
+        val from = i.getStringExtra("from") ?: ""
+        val list = i.getStringExtra("list") ?: ""
         i.removeExtra("open")
-        if (kind == "dictate") { startDictation(id); return }
-        runJs("window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + ")")
+        if (kind == "dictate") {
+            if (from.isNotEmpty()) runJs("window.ppView&&ppView(" + JSONObject.quote(from) + "," + JSONObject.quote(list) + ")")
+            startDictation(id); return
+        }
+        runJs("window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + "," + JSONObject.quote(from) + "," + JSONObject.quote(list) + ")")
     }
 
     private fun runJs(js: String) { if (pageReady) web.evaluateJavascript(js, null) else pendingJs = js }

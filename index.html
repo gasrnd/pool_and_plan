@@ -1550,10 +1550,19 @@ async function dictateSave(text,loc,today){
   toast('\u201c'+plainText(n.title)+'\u201d added.');
 }
 // the app opens a task, a list or a day when a widget is tapped
-window.ppOpen=(kind,id)=>{
+// from the list widget the app opens in Board on that widget's list, from the calendar widget in Plan (with the calendar)
+function widgetView(from,lk){
+  if(from==='list'){st.view='board';if(lk&&(lk.charAt(0)==='@'||items.has(lk)))st.proj=lk}
+  else if(from==='cal')st.view='plan';
+  else return;
+  saveUi();render();
+}
+window.ppView=(from,lk)=>{if(loaded)widgetView(from,lk);else{const w=setInterval(()=>{if(loaded){clearInterval(w);widgetView(from,lk)}},300)}};
+window.ppOpen=(kind,id,from,lk)=>{
   const go=()=>{
+    widgetView(from,lk);
     if(kind==='task'&&items.has(id))openTask(id);
-    else if(kind==='list'){st.proj=id;st.view=id.charAt(0)==='@'?'plan':'board';saveUi();render()}
+    else if(kind==='list'){st.proj=id;st.view=from==='cal'?'plan':'board';saveUi();render()}
     else if(kind==='day'&&/^\d{4}-\d\d-\d\d$/.test(id)){st.view='plan';focusDay(id)}
     else if(kind==='dictate')startDictation(id);
     else if(kind==='new')openTask(null,id&&id.startsWith('b:')&&items.has(id)?{projectId:id}:(id==='@today'||id==='@days')?{day:tdy()}:null);
@@ -1979,7 +1988,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-18 09:15'.startsWith('__')?'':'2026-12-18 09:15';
+const PPVER='2026-12-18 09:17'.startsWith('__')?'':'2026-12-18 09:17';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){

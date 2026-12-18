@@ -47,17 +47,18 @@ class ListWidget : AppWidgetProvider() {
 
             // a tapped row opens its task (the row adds which one)
             val rowTap = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra("from", "list").putExtra("list", key)
             rv.setPendingIntentTemplate(R.id.w_list,
                 PendingIntent.getActivity(c, id, rowTap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))
             // the title opens the whole list (opening the app also refreshes the widget)
             rv.setOnClickPendingIntent(R.id.w_head,
-                PendingIntent.getActivity(c, 100000 + id, MainActivity.openIntent(c, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getActivity(c, 100000 + id, MainActivity.openIntent(c, "list", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             // + opens the app on a new task for this list (dated today for Today and Upcoming, in the board for a board)
             rv.setOnClickPendingIntent(R.id.w_add,
-                PendingIntent.getActivity(c, 300000 + id, MainActivity.openIntent(c, "new", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getActivity(c, 300000 + id, MainActivity.openIntent(c, "new", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             // the mic: dictate a task for this list
             rv.setOnClickPendingIntent(R.id.w_mic,
-                PendingIntent.getActivity(c, 350000 + id, MainActivity.openIntent(c, "dictate", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getActivity(c, 350000 + id, MainActivity.openIntent(c, "dictate", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             m.updateAppWidget(id, rv)
         }
     }

@@ -1533,10 +1533,19 @@ async function dictateSave(text,loc,today){
   toast('\u201c'+plainText(n.title)+'\u201d added.');
 }
 // the app opens a task, a list or a day when a widget is tapped
-window.ppOpen=(kind,id)=>{
+// from the list widget the app opens in Board on that widget's list, from the calendar widget in Plan (with the calendar)
+function widgetView(from,lk){
+  if(from==='list'){st.view='board';if(lk&&(lk.charAt(0)==='@'||items.has(lk)))st.proj=lk}
+  else if(from==='cal')st.view='plan';
+  else return;
+  saveUi();render();
+}
+window.ppView=(from,lk)=>{if(loaded)widgetView(from,lk);else{const w=setInterval(()=>{if(loaded){clearInterval(w);widgetView(from,lk)}},300)}};
+window.ppOpen=(kind,id,from,lk)=>{
   const go=()=>{
+    widgetView(from,lk);
     if(kind==='task'&&items.has(id))openTask(id);
-    else if(kind==='list'){st.proj=id;st.view=id.charAt(0)==='@'?'plan':'board';saveUi();render()}
+    else if(kind==='list'){st.proj=id;st.view=from==='cal'?'plan':'board';saveUi();render()}
     else if(kind==='day'&&/^\d{4}-\d\d-\d\d$/.test(id)){st.view='plan';focusDay(id)}
     else if(kind==='dictate')startDictation(id);
     else if(kind==='new')openTask(null,id&&id.startsWith('b:')&&items.has(id)?{projectId:id}:(id==='@today'||id==='@days')?{day:tdy()}:null);
