@@ -455,7 +455,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
     <button data-act="pomoClick" id="pomo" class="pomo" hidden></button>
     <div class="search" role="search"><input type="search" id="q" placeholder="Search" aria-label="Search tasks" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="q-res" aria-autocomplete="list"><div id="q-res" role="listbox" aria-label="Matching tasks" hidden></div></div>
     <button data-act="newTask" id="btn-new-task" aria-label="New task" title="New task"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v11M2.5 8h11"/></svg></button>
-    <button data-act="dictate" id="btn-mic" aria-label="Dictate a task" title="Dictate a task" hidden></button>
+    <button data-act="dictate" id="btn-mic" aria-label="Add a task by voice in Claude" title="Add a task by voice in Claude" hidden></button>
     <button data-act="rules" id="btn-rules">Rules</button>
     <div class="tabs" id="span-tabs" aria-label="Calendar range">
       <button class="tab" data-act="span" data-v="day" id="span-day">1</button>
@@ -1485,9 +1485,12 @@ if(ANDROID&&SNAPMODE){
    Chrome and Edge. What was heard is shown to check; Todoist's quick add then reads dates, times, p1–p4 and @labels from it,
    and the task goes to the list chosen (the widget's list, or the board on screen). */
 const SpeechRec=window.SpeechRecognition||window.webkitSpeechRecognition;
-const canDictate=()=>!!((ANDROID&&typeof window.PPAndroid.dictate==='function')||SpeechRec);
+const canDictate=()=>true;   // the mic opens Claude, which works everywhere
 function startDictation(key){
   key=key||st.proj;
+  // the mic opens a new chat in Claude (the app on Android, a new tab elsewhere); the task is dictated and created there
+  if(ANDROID&&typeof window.PPAndroid.dictate==='function'){try{window.PPAndroid.dictate(key)}catch(e){toast('Couldn\u2019t open Claude.')}return}
+  const w=window.open('https://claude.ai/new','_blank','noopener');if(!w)location.href='https://claude.ai/new';return;
   if(ANDROID&&typeof window.PPAndroid.dictate==='function'){try{window.PPAndroid.dictate(key)}catch(e){toast('Dictation isn\u2019t available here.')}return}
   if(!SpeechRec){toast('Dictation needs Chrome or Edge, or the Android app.');return}
   const r=new SpeechRec(),b=$('#btn-mic');r.lang=navigator.language||'es-ES';r.interimResults=false;r.maxAlternatives=1;

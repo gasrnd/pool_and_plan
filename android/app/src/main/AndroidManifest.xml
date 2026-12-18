@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Android 11+: let the app see the phone's speech recognizer -->
     <queries>
+        <!-- the mic opens the Claude app -->
+        <package android:name="com.anthropic.claude" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
     </queries>

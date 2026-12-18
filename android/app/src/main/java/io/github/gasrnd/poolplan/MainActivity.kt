@@ -36,6 +36,19 @@ class MainActivity : Activity() {
         private const val DICTATE = 8
         private const val REQ_MIC = 9
 
+        const val CLAUDE_PKG = "com.anthropic.claude"
+        const val CLAUDE_NEW = "https://claude.ai/new"
+
+        /** The mic: a new chat in the Claude app (its link first, then the app itself, then the website). */
+        fun claudeIntents(c: Context): List<Intent> = listOfNotNull(
+            Intent(Intent.ACTION_VIEW, Uri.parse(CLAUDE_NEW)).setPackage(CLAUDE_PKG),
+            c.packageManager.getLaunchIntentForPackage(CLAUDE_PKG),
+            Intent(Intent.ACTION_VIEW, Uri.parse(CLAUDE_NEW))
+        ).map { it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+
+        /** The first of those this phone can open (for the widget's mic). */
+        fun claudeIntent(c: Context): Intent? = claudeIntents(c).firstOrNull { it.resolveActivity(c.packageManager) != null }
+
         /** True while the app is on screen: it keeps the widgets' picture fresh itself. */
         @Volatile var onScreen = false
 
@@ -59,7 +72,7 @@ class MainActivity : Activity() {
         i.removeExtra("open")
         if (kind == "dictate") {
             if (from.isNotEmpty()) runJs("window.ppView&&ppView(" + JSONObject.quote(from) + "," + JSONObject.quote(list) + ")")
-            startDictation(id); return
+            openClaude(); return
         }
         runJs("window.ppOpen&&ppOpen(" + JSONObject.quote(kind) + "," + JSONObject.quote(id) + "," + JSONObject.quote(from) + "," + JSONObject.quote(list) + ")")
     }
@@ -67,6 +80,14 @@ class MainActivity : Activity() {
     private fun runJs(js: String) { if (pageReady) web.evaluateJavascript(js, null) else pendingJs = js }
 
     /** Dictation: the phone's own speech recognizer; what it heard goes to the page to check and save. */
+    /** The mic opens Claude in a new chat; the task is dictated and created there. */
+    private fun openClaude() {
+        for (i in claudeIntents(this)) {
+            try { startActivity(i); return } catch (_: Exception) { }
+        }
+        toastJs("Couldn\u2019t open Claude.")
+    }
+
     private var dictateKey = ""
     private var recognizer: SpeechRecognizer? = null
     private fun toastJs(msg: String) = runJs("window.toast&&toast(" + JSONObject.quote(msg) + ")")
@@ -178,7 +199,7 @@ class MainActivity : Activity() {
             // lets the site know it runs inside the app (for the widgets later)
             userAgentString = "$userAgentString PoolPlanAndroid/${BuildConfig.VERSION_NAME}"
         }
-        web.addJavascriptInterface(PPBridge(applicationContext, null) { key -> runOnUiThread { startDictation(key) } }, "PPAndroid")
+        web.addJavascriptInterface(PPBridge(applicationContext, null) { _ -> runOnUiThread { openClaude() } }, "PPAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

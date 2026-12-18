@@ -56,9 +56,9 @@ class ListWidget : AppWidgetProvider() {
             // + opens the app on a new task for this list (dated today for Today and Upcoming, in the board for a board)
             rv.setOnClickPendingIntent(R.id.w_add,
                 PendingIntent.getActivity(c, 300000 + id, MainActivity.openIntent(c, "new", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
-            // the mic: dictate a task for this list
+            // the mic: straight to a new chat in Claude, where the task is dictated
             rv.setOnClickPendingIntent(R.id.w_mic,
-                PendingIntent.getActivity(c, 350000 + id, MainActivity.openIntent(c, "dictate", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+                PendingIntent.getActivity(c, 350000 + id, MainActivity.claudeIntent(c) ?: MainActivity.openIntent(c, "dictate", key, "list", key), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             m.updateAppWidget(id, rv)
         }
     }
