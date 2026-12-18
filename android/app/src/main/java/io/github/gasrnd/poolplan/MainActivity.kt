@@ -37,7 +37,9 @@ class MainActivity : Activity() {
         private const val REQ_MIC = 9
 
         const val CLAUDE_PKG = "com.anthropic.claude"
-        const val CLAUDE_NEW = "https://claude.ai/new"
+        /** What the new chat starts with, so Claude knows it came from Pool & Plan's mic and must create a Todoist task. */
+        const val CLAUDE_PROMPT = "Pool & Plan: crea en Todoist (cuenta gas_rnd, Inbox) la tarea que dicto a continuación. Si no digo fecha, para hoy; respeta hora, duración (como ↔ 1h en la descripción) y p1–p4 si los digo. No toques nada más de Todoist. Contesta en una sola línea con la tarea creada. Si este mensaje no trae la tarea, pregunta solo: «¿Qué tarea?». Tarea: "
+        val CLAUDE_NEW: String = "https://claude.ai/new?q=" + Uri.encode(CLAUDE_PROMPT)
 
         /** The mic: a new chat in the Claude app (its link first, then the app itself, then the website). */
         fun claudeIntents(c: Context): List<Intent> = listOfNotNull(
