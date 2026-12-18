@@ -1504,7 +1504,7 @@ function openDictated(text,key){
     '<label class="fld"><span>What you said</span><textarea name="text" id="dv-text" rows="3">'+esc(text)+'</textarea></label>'+
     '<div class="hint">Todoist reads dates and times (\u201cma\u00f1ana a las 10\u201d, \u201cnext Friday 5pm\u201d), p1\u2013p4 and @labels from the text. Saying #project puts it there instead.</div>'+
     '<label class="fld"><span>Location</span>'+locSelect(projs,pid,'')+'</label>'+
-    (key==='@today'?'<label class="chkrow"><input type="checkbox" name="today" checked> Today, if no date is said</label>':''),
+    '<label class="chkrow"><input type="checkbox" name="today" checked> Today, if no date is said</label>',
     fd=>{const tx=String(fd.get('text')||'').trim();if(!tx){toast('Nothing to add.');return false}
       dictateSave(tx,String(fd.get('loc')||'|'),fd.get('today')==='on')});
   setTimeout(()=>{const t=$('#dv-text');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},50);
