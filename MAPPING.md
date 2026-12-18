@@ -40,7 +40,7 @@ Pool & Plan can read more than one Todoist account (⋯ menu → Todoist account
 - Each account is read with the same rules as above.
 - **Boards with the same name are shown together.** ADMIN from one account and ADMIN from another become one ADMIN board holding the lists of both.
 - **Every list stays in its own account.** Lists from other accounts carry the account's name, e.g. "LCDLS · gas_rnd". Tasks are saved back to the account they came from.
-- **Only the main account's Inbox** is shown. **Settings** come from the account that has a `NOTES Config` list (the main one if several do). Accounts → "Keep settings here" copies them to another account and deletes the old list. Other accounts contribute their lists only.
+- **Every account's Inbox** is shown together in the Inbox view (tasks dictated through Claude land in gas_rnd's Inbox). Each task stays in its own account; new tasks made in the app's Inbox go to the main account. **Settings** come from the account that has a `NOTES Config` list (the main one if several do). Accounts → "Keep settings here" copies them to another account and deletes the old list. Other accounts contribute their lists only.
 - **Moving a task between accounts is not possible**: Todoist can't move a task from one account to another, and copying would lose its comments, history and any Notion link. Dragging between lists of different accounts is blocked.
 - **Placing a project from another account on a board:** a project like `LCDLS` that carries no board in its name shows as its own board. Dragging it onto another board (coming with write-back) records the placement in the `Layout` setting.
 
