@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             startActivityForResult(i, DICTATE)
         } catch (_: Exception) {
-            toastJs("This phone has no speech recognition installed (the Google app does it).")
+            toastJs("No voice-input app on this phone. Install FUTO Voice Input (voiceinput.futo.org) or Marmalade STT (F-Droid), then tap the mic again.")
         }
     }
 
