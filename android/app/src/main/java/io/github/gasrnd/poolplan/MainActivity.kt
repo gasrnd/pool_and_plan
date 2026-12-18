@@ -1,13 +1,18 @@
 package io.github.gasrnd.poolplan
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.os.Message
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -29,6 +34,7 @@ class MainActivity : Activity() {
         const val SNAPSHOT = "https://$HOST$BASE/?snapshot=1"
         private const val PICK_FILES = 7
         private const val DICTATE = 8
+        private const val REQ_MIC = 9
 
         /** True while the app is on screen: it keeps the widgets' picture fresh itself. */
         @Volatile var onScreen = false
@@ -62,8 +68,75 @@ class MainActivity : Activity() {
 
     /** Dictation: the phone's own speech recognizer; what it heard goes to the page to check and save. */
     private var dictateKey = ""
+    private var recognizer: SpeechRecognizer? = null
+    private fun toastJs(msg: String) = runJs("window.toast&&toast(" + JSONObject.quote(msg) + ")")
+    private fun micState(on: Boolean) = runJs("(function(){var b=document.getElementById('btn-mic');if(b)b.classList.toggle('on'," + on + ")})()")
+
+    /** Asks for the microphone the first time (Android shows its own question), then listens inside the app. */
     private fun startDictation(key: String) {
         dictateKey = key
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQ_MIC)
+            return
+        }
+        listen()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != REQ_MIC) return
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen()
+        else {
+            toastJs("Pool & Plan has no microphone permission. Using the phone's own voice input instead. To allow it: Settings › Apps › Pool & Plan › Permissions › Microphone.")
+            googleDictation()
+        }
+    }
+
+    /** Listens with the phone's speech service, without leaving the app. */
+    private fun listen() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { googleDictation(); return }
+        recognizer?.destroy()
+        val r = try { SpeechRecognizer.createSpeechRecognizer(this) } catch (_: Exception) { null }
+        if (r == null) { googleDictation(); return }
+        recognizer = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { micState(true); toastJs("Listening\u2026 say the task.") }
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() { micState(false) }
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+            override fun onResults(results: Bundle?) {
+                micState(false)
+                val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!heard.isNullOrBlank()) runJs("window.ppDictated&&ppDictated(" + JSONObject.quote(heard) + "," + JSONObject.quote(dictateKey) + ")")
+                else toastJs("Didn\u2019t hear anything.")
+                r.destroy(); if (recognizer === r) recognizer = null
+            }
+            override fun onError(error: Int) {
+                micState(false)
+                r.destroy(); if (recognizer === r) recognizer = null
+                when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> toastJs("Didn\u2019t hear anything.")
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                        toastJs("The phone's speech service has no microphone permission. Trying the phone's own voice input.")
+                        googleDictation()
+                    }
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> toastJs("No connection for voice input.")
+                    else -> googleDictation()
+                }
+            }
+        })
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault().toLanguageTag())
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        try { r.startListening(i) } catch (_: Exception) { r.destroy(); recognizer = null; googleDictation() }
+    }
+
+    /** Fallback: the phone's own voice-input window (Google's), which records with its own permission. */
+    private fun googleDictation() {
         try {
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -71,7 +144,7 @@ class MainActivity : Activity() {
             @Suppress("DEPRECATION")
             startActivityForResult(i, DICTATE)
         } catch (_: Exception) {
-            runJs("window.toast&&toast('This phone has no speech recognition installed.')")
+            toastJs("This phone has no speech recognition installed (the Google app does it).")
         }
     }
 
@@ -139,6 +212,14 @@ class MainActivity : Activity() {
                 return true
             }
 
+            // The site's own microphone use (only for Pool & Plan's pages, and only once the app has the permission).
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val own = request.origin?.host == HOST
+                val ok = own && request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE) &&
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                runOnUiThread { if (ok) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny() }
+            }
+
             // Attachments: let the site pick files from the phone.
             override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
@@ -166,6 +247,8 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() { super.onResume(); onScreen = true }
+
+    override fun onDestroy() { recognizer?.destroy(); recognizer = null; super.onDestroy() }
 
     override fun onPause() {
         onScreen = false
