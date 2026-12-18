@@ -1994,7 +1994,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-18 12:37'.startsWith('__')?'':'2026-12-18 12:37';
+const PPVER='2026-12-18 12:49'.startsWith('__')?'':'2026-12-18 12:49';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -3031,6 +3031,8 @@ function openTask(id,preset){
     '<div class="fld"><span>Reminders</span><input type="hidden" name="reminders" id="f-rems" value="'+esc(JSON.stringify(rems))+'"><div class="lbl" id="rem-box"></div></div>';
   const body='<div class="tk-grid"><div class="tk-main">'+main+'</div><aside class="tk-side" aria-label="Task details">'+side+'</aside></div>';
   openDlg(crumb,body,fd=>saveTask(id,fd),{wide:true,delId:id});
+  // a new task: the cursor waits in its name, ready to type (the Android app also brings up the keyboard)
+  if(!id){const ti=$('#f-title');if(ti){ti.focus();setTimeout(()=>{if(document.activeElement!==ti)ti.focus();if(ANDROID&&typeof window.PPAndroid.showKeyboard==='function'){try{window.PPAndroid.showKeyboard()}catch(e){}}},60)}}
   labelBox();remBox();whenUpdate();
 }
 form.addEventListener('change',e=>{

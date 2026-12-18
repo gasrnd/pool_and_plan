@@ -12,6 +12,7 @@ import android.os.Message
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.view.inputmethod.InputMethodManager
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -201,7 +202,12 @@ class MainActivity : Activity() {
             // lets the site know it runs inside the app (for the widgets later)
             userAgentString = "$userAgentString PoolPlanAndroid/${BuildConfig.VERSION_NAME}"
         }
-        web.addJavascriptInterface(PPBridge(applicationContext, null) { _ -> runOnUiThread { openClaude() } }, "PPAndroid")
+        web.addJavascriptInterface(PPBridge(applicationContext, null, { _ -> runOnUiThread { openClaude() } }) {
+            runOnUiThread {
+                web.requestFocus()
+                web.postDelayed({ (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(web, InputMethodManager.SHOW_IMPLICIT) }, 120)
+            }
+        }, "PPAndroid")
 
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

@@ -3014,6 +3014,8 @@ function openTask(id,preset){
     '<div class="fld"><span>Reminders</span><input type="hidden" name="reminders" id="f-rems" value="'+esc(JSON.stringify(rems))+'"><div class="lbl" id="rem-box"></div></div>';
   const body='<div class="tk-grid"><div class="tk-main">'+main+'</div><aside class="tk-side" aria-label="Task details">'+side+'</aside></div>';
   openDlg(crumb,body,fd=>saveTask(id,fd),{wide:true,delId:id});
+  // a new task: the cursor waits in its name, ready to type (the Android app also brings up the keyboard)
+  if(!id){const ti=$('#f-title');if(ti){ti.focus();setTimeout(()=>{if(document.activeElement!==ti)ti.focus();if(ANDROID&&typeof window.PPAndroid.showKeyboard==='function'){try{window.PPAndroid.showKeyboard()}catch(e){}}},60)}}
   labelBox();remBox();whenUpdate();
 }
 form.addEventListener('change',e=>{
