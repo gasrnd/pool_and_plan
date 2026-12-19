@@ -138,6 +138,11 @@ header.top>#btn-new-task{margin-left:12px}
 #btn-new-task{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:var(--accent);border:1px solid var(--accent);color:#fff;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 #btn-new-task:hover{filter:brightness(1.08)}
 #btn-new-task svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+#selbar{position:fixed;left:0;right:0;top:0;z-index:55;display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px}
+#selbar button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 8px;border-radius:8px;color:#fff}
+#selbar button:hover,#selbar button:focus-visible{background:rgba(255,255,255,.18)}
+#selbar svg{width:20px;height:20px}#selbar .sb-n{font-weight:600;margin-right:auto;padding-left:4px}
+.sel{outline:2px solid var(--accent)!important;outline-offset:-2px;background:color-mix(in srgb,var(--accent) 14%,transparent)!important}
 #ctx{position:fixed;z-index:60;width:250px;background:var(--panel,var(--bg));border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:5px;display:flex;flex-direction:column;font-size:13px}
 #ctx button{all:unset;box-sizing:border-box;cursor:pointer;color:var(--fg);border-radius:6px}
 #ctx .ctx-i{display:flex;align-items:center;gap:10px;padding:6px 10px}
@@ -1579,6 +1584,7 @@ function render(){if(drag&&drag.moved){pendingRender=true;return}
   try{TD.renderError='';st.sort=boardSort();renderTop();renderRail();renderIndex();renderBoard();renderCal();renderZones();renderAlerts()}
   catch(e){TD.renderError=(e&&e.message)||String(e);console.error('Pool & Plan could not draw the page',e)}
   try{renderStrip()}catch(e){}
+  try{renderSel()}catch(e){}
   androidSnapSoon();
 }
 function renderTop(){
@@ -1994,7 +2000,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-18 12:49'.startsWith('__')?'':'2026-12-18 12:49';
+const PPVER='2026-12-19 20:08'.startsWith('__')?'':'2026-12-19 20:08';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
@@ -3402,6 +3408,7 @@ let lastPT='mouse',noClick=0;
 document.addEventListener('click',e=>{
   if(e.target.closest('a.lk'))return;
   if(Date.now()<noClick){e.preventDefault();return}
+  if(SEL.size&&!e.target.closest('#selbar,#ctx,dialog')){const sid=taskFromEl(e.target);if(sid){e.preventDefault();e.stopPropagation();selToggle(sid);return}}
   if(!e.target.closest('details.menu'))document.querySelectorAll('details.menu[open]').forEach(m=>{m.open=false});
   const b=e.target.closest('[data-act]');
   if(b){const dm=b.closest('details.menu');if(dm)dm.open=false;const f=ACT[b.dataset.act];if(f)f(b,b.dataset.id,e);return}
@@ -3482,15 +3489,15 @@ document.addEventListener('pointerdown',e=>{
   else if(!card&&t.closest('.lane-h.mv')){const ln=t.closest('.lane');drag=Object.assign(base,{type:'lane',id:ln.dataset.lane,el:ln})}
   else if(dc&&!touch){const m=Math.floor(minAt(dc,e.clientY)/SNAP)*SNAP;drag=Object.assign(base,{type:'new',col:dc,date:dc.dataset.date,a:m,b:m})}
   else return;
-  if(touch){const d=drag;d.timer=setTimeout(()=>{if(drag!==d)return;d.moved=true;try{if(navigator.vibrate)navigator.vibrate(12)}catch(err){}dragMove(d.x,d.y)},380)}
+  if(touch){const d=drag;d.timer=setTimeout(()=>{if(drag!==d)return;if(d.type==='card'){d.armed=true;try{if(navigator.vibrate)navigator.vibrate(12)}catch(err){}d.el.classList.add('sel');return}d.moved=true;try{if(navigator.vibrate)navigator.vibrate(12)}catch(err){}dragMove(d.x,d.y)},380)}
   else e.preventDefault();
 });
 document.addEventListener('pointermove',e=>{
   const d=drag;if(!d)return;
   if(!d.moved){
     if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<(d.touch?9:5))return;
-    if(d.touch){clearTimeout(d.timer);drag=null;return}
-    d.moved=true;
+    if(d.touch&&!d.armed){clearTimeout(d.timer);drag=null;return}
+    d.moved=true;if(d.armed&&!SEL.has(d.id))d.el.classList.remove('sel');
   }
   dragMove(e.clientX,e.clientY);
 });
@@ -3507,15 +3514,16 @@ function taskFromEl(el){
   return it.kind==='task'?b.dataset.id:null;
 }
 function closeCtx(){const m=$('#ctx');if(m)m.remove()}
-function openCtx(id,x,y){
-  closeCtx();const t=items.get(id);if(!t)return;
+function openCtx(id,x,y,ids){
+  closeCtx();const t=items.get(id);if(!t)return;const multi=!!(ids&&ids.length);
   const arc=String(id).startsWith('arc:'),done=isDone(t),pr=t.priority||4,sub=!!(t.parentId&&items.has(t.parentId));
   const item=(act,icon,label,cls)=>'<button type="button" role="menuitem" data-ctx="'+act+'" class="ctx-i'+(cls?' '+cls:'')+'">'+ic(icon)+'<span>'+label+'</span></button>';
   const tip=(act,icon,label,cls)=>'<button type="button" role="menuitem" data-ctx="'+act+'" class="ctx-ib'+(cls?' '+cls:'')+'" title="'+label+'" aria-label="'+label+'">'+ic(icon)+'</button>';
   const wk=new Date();wk.setDate(wk.getDate()+((6-wk.getDay()+7)%7||7));
   let h='';
-  if(!arc)h+=item('above','above','Add task above')+item('below','below','Add task below')+'<hr>';
-  h+=item('open','edit',arc?'Open':'Edit');
+  if(multi)h+='<div class="ctx-l">'+ids.length+' selected</div>';
+  else{if(!arc)h+=item('above','above','Add task above')+item('below','below','Add task below')+'<hr>';
+  h+=item('open','edit',arc?'Open':'Edit');}
   if(!arc){
     h+='<hr><div class="ctx-l">Date</div><div class="ctx-row">'+
       tip('d-today','today','Today · '+pdate(tdy()).toLocaleDateString('en-GB',{weekday:'short'}),'c-today')+
@@ -3523,13 +3531,13 @@ function openCtx(id,x,y){
       tip('d-wkend','sofa','This weekend · '+wk.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),'c-wkend')+
       tip('d-week','nextwk','Next week · Mon','c-week')+
       tip('d-none','nodate','No date','c-none')+'</div>';
-    h+='<div class="ctx-l">Priority</div><div class="ctx-row">'+[1,2,3,4].map(n=>tip('p'+n,'flag','Priority '+n,'ctxp pr'+n+(n===pr?' on':''))).join('')+'</div><hr>';
-    h+=item('done','check',isPersistent(t)&&!done?'Back to template':done?'Mark as not done':'Complete');
-    if(!sub)h+=item('move','move','Move to…');
+    h+='<div class="ctx-l">Priority</div><div class="ctx-row">'+[1,2,3,4].map(n=>tip('p'+n,'flag','Priority '+n,'ctxp pr'+n+(n===pr&&!multi?' on':''))).join('')+'</div><hr>';
+    h+=item('done','check',multi?'Complete':isPersistent(t)&&!done?'Back to template':done?'Mark as not done':'Complete');
+    if(!sub||multi)h+=item('move','move','Move to…');
     h+=item('dup','dup','Duplicate');
   }
-  h+='<hr>'+item('del','trash','Delete','ctx-del');
-  const m=document.createElement('div');m.id='ctx';m.setAttribute('role','menu');m.dataset.id=id;m.innerHTML=h;document.body.appendChild(m);
+  h+='<hr>'+item('del','trash',multi?'Delete '+(ids.length===1?'1 task':ids.length+' tasks'):'Delete','ctx-del');
+  const m=document.createElement('div');m.id='ctx';m.setAttribute('role','menu');m.dataset.id=id;if(multi)m.dataset.ids=JSON.stringify(ids);m.innerHTML=h;document.body.appendChild(m);
   placeCtx(m,x,y);
   const f=m.querySelector('button');if(f)f.focus({preventScroll:true});
 }
@@ -3589,6 +3597,7 @@ document.addEventListener('click',e=>{
   const id=m.dataset.id,a=btn.dataset.ctx,t=items.get(id);if(!t){closeCtx();return}
   if(a==='del'&&!btn.classList.contains('sure')){btn.classList.add('sure');btn.querySelector('span').textContent='Click again to delete';return}
   if(a==='move'){ctxMoveList(m,t);return}
+  if(m.dataset.ids){bulkCtx(a,JSON.parse(m.dataset.ids),btn);return}
   closeCtx();
   if(a==='open')openTask(id);
   else if(a==='above'||a==='below'){
@@ -3606,7 +3615,49 @@ document.addEventListener('click',e=>{
   else if(/^p[1-4]$/.test(a))put(id,Object.assign({},t,{priority:Number(a[1])}));
   else if(a==='del'){delTask(id);toast('Deleted “'+plainText(t.title)+'”.')}
 },true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ctx'))closeCtx()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#ctx'))closeCtx();else if(SEL.size&&!dlg.open)selClear()}});
+/* ---------- several tasks at once (like Todoist): hold a card on the phone, Ctrl/Shift+click on the computer ----------
+   Then a tap adds or takes off a task, and the bar on top acts on all of them; ⋯ opens the right-click menu for all. */
+const SEL=new Set();
+function selToggle(id){if(!id||!items.has(id))return;closeCtx();if(SEL.has(id))SEL.delete(id);else SEL.add(id);renderSel()}
+function selClear(){SEL.clear();closeCtx();renderSel()}
+function renderSel(){
+  [...SEL].forEach(id=>{if(!items.has(id)||isDone(items.get(id)))SEL.delete(id)});
+  document.querySelectorAll('.sel').forEach(el=>{const id=el.dataset.task||el.dataset.id;if(!SEL.has(id)&&!(drag&&drag.armed&&drag.el===el))el.classList.remove('sel')});
+  SEL.forEach(id=>document.querySelectorAll('[data-task="'+CSS.escape(id)+'"]').forEach(el=>{if(!el.querySelector('[data-task="'+CSS.escape(id)+'"]'))el.classList.add('sel')}));
+  let b=$('#selbar');
+  if(!SEL.size){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='selbar';b.setAttribute('role','toolbar');b.setAttribute('aria-label','Selected tasks');document.body.appendChild(b);
+    b.innerHTML='<button type="button" data-sel="x" aria-label="Clear selection" title="Clear selection">\u2715</button><span class="sb-n"></span>'+
+      '<button type="button" data-sel="done" title="Complete" aria-label="Complete">'+ic('check')+'</button>'+
+      '<button type="button" data-sel="d-today" title="Today" aria-label="Today">'+ic('today')+'</button>'+
+      '<button type="button" data-sel="d-tom" title="Tomorrow" aria-label="Tomorrow">'+ic('sun')+'</button>'+
+      '<button type="button" data-sel="more" title="More" aria-label="More actions">\u22EF</button>';
+    b.addEventListener('click',e=>{const x=e.target.closest('[data-sel]');if(!x)return;e.stopPropagation();const a=x.dataset.sel;
+      if(a==='x'){selClear();return}
+      if(a==='more'){const r=x.getBoundingClientRect();openCtx([...SEL][0],r.right-250,r.bottom+4,[...SEL]);return}
+      bulkCtx(a,[...SEL],null)});
+  }
+  b.querySelector('.sb-n').textContent=SEL.size+' selected';
+}
+// one menu action on several tasks; the selection ends afterwards
+function bulkCtx(a,ids,btn){
+  const n=ids.length,w=n===1?'1 task':n+' tasks';
+  ids.forEach(id=>{const t=items.get(id);if(!t||String(id).startsWith('arc:'))return;
+    if(a==='mv'){const v=btn.dataset.loc||'|',i=v.indexOf('|');if(!(t.parentId&&items.has(t.parentId)))put(id,Object.assign({},t,{projectId:v.slice(0,i),sectionId:v.slice(i+1)}))}
+    else if(a==='d-wkend'){const d=new Date();d.setDate(d.getDate()+((6-d.getDay()+7)%7||7));setTaskDate(id,ymd(d))}
+    else if(a==='done'){if(!isDone(t))completeTask(id)}
+    else if(a==='dup')duplicateTask(id);
+    else if(a==='d-today')setTaskDate(id,tdy());
+    else if(a==='d-tom')setTaskDate(id,ymd(addDays(new Date(),1)));
+    else if(a==='d-week'){const d=new Date();d.setDate(d.getDate()+((8-d.getDay())%7||7));setTaskDate(id,ymd(d))}
+    else if(a==='d-none')setTaskDate(id,null);
+    else if(/^p[1-4]$/.test(a))put(id,Object.assign({},t,{priority:Number(a[1])}));
+    else if(a==='del')delTask(id);
+  });
+  const msg={mv:'Moved '+w+(btn?' to '+btn.textContent.trim():'')+'.',done:'Completed '+w+'.',dup:'Duplicated '+w+'.',del:'Deleted '+w+'.','d-none':w+': no date.'}[a]||(/^p[1-4]$/.test(a)?w+': priority '+a[1]+'.':'Rescheduled '+w+'.');
+  SEL.clear();closeCtx();render();toast(msg);
+}
 window.addEventListener('scroll',e=>{const t=e.target;if(t&&t.closest&&t.closest('#ctx'))return;closeCtx()},true);window.addEventListener('resize',closeCtx);
 function autoScroll(x,y){
   [$('#cal'),$('#board')].forEach(el=>{
@@ -3712,11 +3763,11 @@ function dropOnLane(id,tg){
 }
 function endDrag(e,cancelled){
   const d=drag;if(!d)return;drag=null;cleanup();clearTimeout(d.timer);
-  if(d.touch){if(!d.moved)return;noClick=Date.now()+500}
+  if(d.touch){if(!d.moved){if(d.armed&&!cancelled){noClick=Date.now()+500;selToggle(d.clickId)}return}noClick=Date.now()+500}
   if(cancelled){render();return}
   if(!d.moved){
     if(d.type==='lane')return;
-    if(d.type==='card')openTask(d.clickId);
+    if(d.type==='card'){if(SEL.size||(e&&(e.ctrlKey||e.metaKey||e.shiftKey))){noClick=Date.now()+400;selToggle(d.clickId)}else openTask(d.clickId)}
     else if(d.type==='new')openCal(null,{date:d.date,start:clamp(Math.floor(d.a/60)*60,S0,E0-60),dur:60});
     else openItem(d.id,d.occ);
     return;
