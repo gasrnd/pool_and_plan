@@ -77,6 +77,8 @@ button.pomo.off{font-style:italic}
 .cfm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid color-mix(in srgb,var(--pri1) 45%,var(--line));background:color-mix(in srgb,var(--pri1) 7%,var(--surface));border-radius:8px}
 .cfm>span{flex:1 1 14em;min-width:0}
 .att-box{display:flex;flex-direction:column;gap:4px}
+.att-acts{display:flex;flex-wrap:wrap;gap:4px 14px}
+button.att-add{background:none;border:0;font:inherit;font-size:13px;color:var(--mute)}
 .att{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--line);border-radius:7px;background:var(--surface);min-width:0}
 .att img{width:36px;height:36px;object-fit:cover;border-radius:4px;flex:0 0 36px}
 .att-ic{width:36px;height:36px;display:grid;place-items:center;color:var(--mute);background:var(--sunk);border-radius:4px;flex:0 0 36px}
@@ -2547,6 +2549,14 @@ function openCompleted(){
 
 /* ---------- Attachments: files kept by Todoist (as comments holding only the file); shown here as a field of the task ---------- */
 function attHtml(id){
+  const pasteBtn='<button type="button" class="att-add" data-act="attPaste" data-id="'+esc(id)+'" title="Or press Ctrl+V in this window">'+ic('clip')+'<span>Paste image</span></button>';
+  if(!id){   // a new task: files wait here and go up once Todoist has the task
+    return (TD.attPending||[]).map((f,i)=>'<div class="att"><span class="att-ic">'+ic('clip')+'</span><span class="att-n">'+esc(f.name)+'</span>'+
+      '<span class="att-s">'+(f.size>1048576?(f.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(f.size/1024))+' KB')+'</span>'+
+      '<button type="button" class="att-x" data-act="attDelP" data-i="'+i+'" aria-label="Remove '+esc(f.name)+'">✕</button></div>').join('')+
+      (TD.attPending&&TD.attPending.length?'<div class="hint">Uploaded when you save.</div>':'')+
+      '<div class="att-acts"><label class="att-add"><input type="file" id="att-file" data-id="" hidden multiple>'+ic('clip')+'<span>Attach file</span></label>'+pasteBtn+'</div>';
+  }
   const t=items.get(id),list=(t&&t.attachments)||[];
   return list.map((a,i)=>'<div class="att">'+
       (a.image?'<img src="'+esc(a.image)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="att-ic">'+ic('clip')+'</span>')+
@@ -2554,10 +2564,11 @@ function attHtml(id){
       (a.size?'<span class="att-s">'+(a.size>1048576?(a.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(a.size/1024))+' KB')+'</span>':'')+
       '<button type="button" class="att-x" data-act="attDel" data-id="'+esc(id)+'" data-i="'+i+'" aria-label="Remove '+esc(a.name)+'">✕</button></div>').join('')+
     (TD.attBusy&&TD.attBusy[id]?'<div class="hint">Uploading '+esc(TD.attBusy[id])+'…</div>':'')+
-    '<label class="att-add"><input type="file" id="att-file" data-id="'+esc(id)+'" hidden multiple>'+ic('clip')+'<span>Attach file</span></label>';
+    '<div class="att-acts"><label class="att-add"><input type="file" id="att-file" data-id="'+esc(id)+'" hidden multiple>'+ic('clip')+'<span>Attach file</span></label>'+pasteBtn+'</div>';
 }
 function attRefresh(id){const box=$('#att-box');if(box&&box.dataset.id===id)box.innerHTML=attHtml(id)}
 async function attUpload(id,files){
+  if(!id){TD.attPending=(TD.attPending||[]).concat(files);attRefresh('');return}
   const t=items.get(id),ai=tdAccOfTask(id,t),acc=TD.accounts[ai];if(!acc)return;
   TD.attBusy=TD.attBusy||{};
   for(const f of files){
@@ -2577,6 +2588,45 @@ async function attUpload(id,files){
   delete TD.attBusy[id];attRefresh(id);
 }
 form.addEventListener('change',e=>{if(e.target.id==='att-file'&&e.target.files.length)attUpload(e.target.dataset.id,[...e.target.files])});
+// a new task's files: wait until Todoist knows the task, then upload them to it
+function attAfterCreate(tid,files){
+  let n=0;const w=setInterval(()=>{
+    const real=(TD.tempMap&&TD.tempMap[tid])||tid,ai=TD.taskAcc.get(real),acc=TD.accounts[ai];
+    if(items.get(real)&&acc&&acc.raw.items.has(real)){clearInterval(w);attUpload(real,files)}
+    else if(++n>120){clearInterval(w);toast('Couldn’t attach '+files.length+' file(s): the task didn’t reach Todoist.')}
+  },500);
+}
+// pasted pictures get a readable name
+function pastedName(type){const d=new Date(),p=n=>String(n).padStart(2,'0');return 'Pasted '+d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+'.'+p(d.getMinutes())+'.'+p(d.getSeconds())+'.'+((type.split('/')[1]||'png').replace('jpeg','jpg').replace(/\+.*/,''))}
+function asPasted(f){return new File([f],(!f.name||/^image\.\w+$/i.test(f.name))?pastedName(f.type||'image/png'):f.name,{type:f.type||'image/png'})}
+// Ctrl+V (or the phone's Paste) with a picture while a task window is open attaches it
+document.addEventListener('paste',e=>{
+  const box=$('#att-box');if(!box)return;
+  const cd=e.clipboardData;if(!cd)return;
+  const files=[...(cd.files||[])].filter(f=>/^image\//.test(f.type));
+  if(!files.length){for(const it of cd.items||[]){if(it.kind==='file'&&/^image\//.test(it.type)){const f=it.getAsFile();if(f)files.push(f)}}}
+  if(!files.length)return;
+  const typing=e.target&&e.target.closest&&e.target.closest('input,textarea,[contenteditable]');
+  if(typing&&cd.getData('text/plain'))return;   // copied text that also carries a picture: paste the text
+  e.preventDefault();attUpload(box.dataset.id,files.map(asPasted));toast(files.length>1?'Attaching '+files.length+' pictures…':'Attaching the picture…');
+});
+// the Paste image button: the app reads the phone's clipboard; browsers ask for permission
+async function attPaste(id){
+  if(ANDROID&&typeof window.PPAndroid.clipImage==='function'){
+    let j='';try{j=window.PPAndroid.clipImage()}catch(e){}
+    if(!j){toast('There’s no picture in the clipboard. Copy one first.');return}
+    const o=JSON.parse(j);if(o.error){toast(o.error==='big'?'That picture is too big.':'Couldn’t read the clipboard.');return}
+    const bin=atob(o.b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    attUpload(id,[asPasted(new File([u],o.name||'',{type:o.type||'image/png'}))]);return;
+  }
+  if(!navigator.clipboard||!navigator.clipboard.read){toast('Press Ctrl+V in this window to paste the picture.');return}
+  try{
+    const out=[];
+    for(const it of await navigator.clipboard.read()){const ty=it.types.find(x=>/^image\//.test(x));if(ty)out.push(asPasted(new File([await it.getType(ty)],'',{type:ty})))}
+    if(!out.length){toast('There’s no picture in the clipboard. Copy one first.');return}
+    attUpload(id,out);
+  }catch(e){toast('The browser didn’t let me read the clipboard. Press Ctrl+V in this window instead.')}
+}
 
 
 /* ---------- Import a calendar file (.ics), e.g. exported from Proton Calendar, as events in Todoist (a one-time copy) ---------- */
@@ -3002,7 +3052,9 @@ function openTask(id,preset){
     '<textarea name="notes" id="f-notes" rows="6" hidden aria-label="Description">'+esc(t.notes||'')+'</textarea>';
   if(id&&!parent)main+='<h3>Sub-tasks</h3>'+(subs.length?'<div class="list">'+subs.map(([sid,x])=>'<div class="li'+(isDone(x)?' is-done':'')+'"><button type="button" class="tk" data-act="toggleTask" data-id="'+sid+'" aria-label="Complete sub-task">'+(isDone(x)?'✓':'')+'</button><span>'+fmt(x.title,true)+'</span><button type="button" data-act="openTask" data-id="'+sid+'">Open</button></div>').join('')+'</div>':'')+
     '<div class="subadd"><input type="text" name="subTitle" id="f-subtitle" placeholder="Add sub-task" aria-label="New sub-task" autocomplete="off"><button type="button" class="mini" data-act="addSub" data-id="'+id+'" id="f-addsub">Add</button></div>';
-  if(id&&TD.on)main+='<h3>Attachments</h3><div class="att-box" id="att-box" data-id="'+esc(id)+'">'+attHtml(id)+'</div>';
+  if(!id)TD.attPending=[];
+  if(TD.on&&!parent)main+='<h3>Attachments</h3><div class="att-box" id="att-box" data-id="'+esc(id||'')+'">'+attHtml(id||'')+'</div>';
+  else if(id&&TD.on)main+='<h3>Attachments</h3><div class="att-box" id="att-box" data-id="'+esc(id)+'">'+attHtml(id)+'</div>';
   const quick=[['today','Today'],['tomorrow','Tomorrow'],['weekend','This weekend'],['nextweek','Next week'],['none','No date']];
   const side=(parent?'':'<label class="fld"><span>Location</span>'+locSelect(projs,pidOf(t),t.sectionId||'')+'</label>')+
     '<div class="fld"><span>Date</span><button type="button" class="when" id="f-when" data-act="whenToggle" aria-expanded="false" aria-controls="when-pop"></button>'+
@@ -3054,7 +3106,7 @@ function saveTask(id,fd){
   if(timed){base.day='';base.recur=null}
   else{base.day=date;base.recur=date&&rv?repeatFrom(rv,date,old&&old.recur,rtext):null}
   let tid=id;
-  if(id){put(id,Object.assign({},old||{kind:'task'},base));syncSubs(id)}else{tid=addTask(title,base);if(ctxNewOrder!=null&&tid)placeNewTask(tid,ctxNewOrder)}
+  if(id){put(id,Object.assign({},old||{kind:'task'},base));syncSubs(id)}else{tid=addTask(title,base);if(ctxNewOrder!=null&&tid)placeNewTask(tid,ctxNewOrder);if(tid&&TD.attPending&&TD.attPending.length){attAfterCreate(tid,TD.attPending);TD.attPending=[]}}
   ctxNewOrder=null;
   if(timed){
     const rp=repeatFrom(rv,date,prim&&prim[1].repeat,rtext),start=clamp(toMin(time),0,1440-dur);
@@ -3258,6 +3310,8 @@ const confirmed=(b,text,label)=>{if(b.dataset.ok)return true;confirmDel(b,text,l
 const ACT={
   impLoad:()=>impLoad(),
   openImport:()=>openImport(),
+  attPaste:b=>attPaste(b.dataset.id||''),
+  attDelP:b=>{(TD.attPending||[]).splice(Number(b.dataset.i),1);attRefresh('')},
   attDel:b=>{const id=b.dataset.id,t=items.get(id);if(!t)return;const a=(t.attachments||[])[Number(b.dataset.i)];if(!a)return;
     if(!confirmed(b,'Remove \u201c'+a.name+'\u201d from this task? It is deleted from Todoist.','Remove'))return;
     if(a.noteId)tdSend(tdAccOfTask(id,t),[{type:'note_delete',uuid:tdUuid(),args:{id:a.noteId}}]);
