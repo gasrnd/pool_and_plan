@@ -14,7 +14,8 @@
         <TextView android:id="@+id/cal_next" android:layout_width="30dp" android:layout_height="30dp"
             android:gravity="center" android:text="›" android:textSize="24sp" android:textStyle="bold" android:textColor="@color/w_text"
             android:contentDescription="Next month" />
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+        <!-- spacer (widgets only accept a few view types: a plain View makes the widget fail to load) -->
+        <TextView android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
         <TextView android:id="@+id/m1" android:layout_width="wrap_content" android:layout_height="26dp"
             android:minWidth="30dp" android:gravity="center" android:paddingStart="6dp" android:paddingEnd="6dp"
             android:text="1" android:textSize="14sp" android:textStyle="bold" android:textColor="@color/w_mute" android:background="@drawable/w_chip_off" />
