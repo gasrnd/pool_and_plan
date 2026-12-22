@@ -138,9 +138,12 @@ body[data-view="board"] #main{margin-top:12px}
 .railopts{display:flex;gap:6px;align-items:center;min-width:0}
 header.top>.railopts{margin-left:6px}
 header.top>#btn-new-task{margin-left:12px}
-#btn-new-task{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;display:inline-grid;place-items:center;background:var(--accent);border:1px solid var(--accent);color:#fff;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
-#btn-new-task:hover{filter:brightness(1.08)}
-#btn-new-task svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+/* + and mic: the same size as the view toggles beside them, green with white */
+#btn-new-task,#btn-mic{flex:none;width:26px;height:26px;min-width:26px;padding:0;display:inline-grid;place-items:center;background:var(--accent);border:1px solid var(--accent);color:#fff;line-height:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#btn-new-task{border-radius:50%}
+#btn-mic{border-radius:7px}
+#btn-new-task:hover,#btn-mic:hover{filter:brightness(1.08)}
+#btn-new-task svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
 #selbar{position:fixed;left:0;right:0;top:0;z-index:55;display:flex;align-items:center;gap:4px;padding:calc(6px + env(safe-area-inset-top,0px)) 8px 6px;background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px}
 #selbar button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:40px;padding:0 8px;border-radius:8px;color:#fff}
 #selbar button:hover,#selbar button:focus-visible{background:rgba(255,255,255,.18)}
@@ -163,7 +166,7 @@ header.top>#btn-new-task{margin-left:12px}
 #ctx .ctx-q{margin:2px 2px 6px;padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;background:var(--bg);color:var(--fg)}
 #ctx .ctx-mv{max-height:300px;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column}
 #ctx .ctx-mv .ind{padding-left:26px}#ctx .ctx-mv .on{font-weight:600}
-#btn-mic{flex:none;padding:3px 7px;line-height:0}#btn-mic svg{width:15px;height:15px}
+#btn-mic svg{width:15px;height:15px}
 #btn-mic.on{background:var(--pri1);color:#fff;border-color:var(--pri1)}
 header.top>.railopts #sort-sel,header.top>.railopts .chk{font-size:13px}
 #main.plan #side{padding-left:8px}
@@ -2021,7 +2024,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-22 11:13'.startsWith('__')?'':'2026-12-22 11:13';
+const PPVER='2026-12-22 11:14'.startsWith('__')?'':'2026-12-22 11:14';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
