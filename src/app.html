@@ -2398,6 +2398,7 @@ function parseQuick(text,baseDay){
     if(/^#\S+/.test(w)){q.project=w.slice(1).replace(/_/g,' ');continue}
     if(/^\/\S+/.test(w)){q.section=w.slice(1).replace(/_/g,' ');continue}
     if(lw==='for'&&nx&&(v=durTok(nx))!=null){q.dur=Math.max(15,snap(v));i++;continue}
+    if((v=durTok(w))!=null&&v>0){q.dur=Math.max(15,snap(v));continue}   // a bare "1h", "30m", "1h30"
     if(lw==='at'&&nx&&((v=timeTok(nx))!=null||/^\d{1,2}$/.test(nx)&&+nx<24)){q.time=v!=null?v:+nx*60;i++;continue}
     if((v=timeTok(w))!=null){q.time=v;continue}
     if((lw==='due'||lw==='on')&&nx&&(v=dateTok(nx,tk[i+2]))){q.date=v.date;i+=v.used;continue}
@@ -2456,7 +2457,9 @@ function quickAdd(text,pre){
 
 /* ---------- dialogs ---------- */
 const dlg=$('#dlg'),form=$('#dform');
-let onSave=null,reopen=null,curTask=null;
+let onSave=null,reopen=null,curTask=null,lastNewPreset=null;
+// "Save & add another" (or Shift+Enter in the name): saves the new task and opens a fresh one in the same place
+function saveAnother(){if(!onSave||curTask)return;const fd=new FormData(form),t=String(fd.get('title')||'').trim(),pre=lastNewPreset;if(onSave(fd)===false)return;dlg.close();openTask(null,pre);if(t)toast('Added. Next one.')}
 const opts=(arr,cur)=>arr.map(([v,l])=>'<option value="'+esc(v)+'"'+(String(v)===String(cur)?' selected':'')+'>'+esc(l)+'</option>').join('');
 function durOpts(cur){const base=[15,30,45,60,90,120,180,240];if(cur&&!base.includes(cur))base.push(cur);base.sort((a,b)=>a-b);return opts(base.map(v=>[v,durText(v)]),cur)}
 const remOpts=cur=>opts([[-1,'No reminder'],[0,'At start'],[5,'5 min before'],[10,'10 min before'],[15,'15 min before'],[30,'30 min before'],[60,'1 hour before'],[120,'2 hours before'],[1440,'1 day before']],cur==null?10:cur);
@@ -3094,7 +3097,8 @@ function openTask(id,preset){
     '<div class="fld"><span>Labels</span><input type="hidden" name="labels" id="f-labels" value="'+esc((t.labels||[]).join(' '))+'"><div class="lbl" id="lbl-box"></div></div>'+
     '<div class="fld"><span>Reminders</span><input type="hidden" name="reminders" id="f-rems" value="'+esc(JSON.stringify(rems))+'"><div class="lbl" id="rem-box"></div></div>';
   const body='<div class="tk-grid"><div class="tk-main">'+main+'</div><aside class="tk-side" aria-label="Task details">'+side+'</aside></div>';
-  openDlg(crumb,body,fd=>saveTask(id,fd),{wide:true,delId:id});
+  if(!id)lastNewPreset=preset||null;
+  openDlg(crumb,body,fd=>saveTask(id,fd),{wide:true,delId:id,extra:id?'':'<button type="button" data-act="saveAnother" id="dlg-another" title="Shift+Enter">Save & add another</button>'});
   // a new task: the cursor waits in its name, ready to type (the Android app also brings up the keyboard)
   if(!id){const ti=$('#f-title');if(ti){ti.focus();setTimeout(()=>{if(document.activeElement!==ti)ti.focus();if(ANDROID&&typeof window.PPAndroid.showKeyboard==='function'){try{window.PPAndroid.showKeyboard()}catch(e){}}},60)}}
   labelBox();remBox();whenUpdate();
@@ -3108,10 +3112,12 @@ form.addEventListener('change',e=>{
 form.addEventListener('input',e=>{if(e.target.id==='f-reptext')whenUpdate()});
 form.addEventListener('keydown',e=>{
   if(e.key!=='Enter')return;
+  if(e.shiftKey&&e.target.id==='f-title'&&!curTask&&$('#dlg-another')){e.preventDefault();saveAnother();return}
   if(e.target.id==='f-subtitle'){e.preventDefault();const b=$('#f-addsub');if(b)b.click()}
   else if(e.target.id==='rem-at'){e.preventDefault();ACT.remAt()}
 });
 function saveTask(id,fd){
+  if(!id)quickFd(fd);
   const title=String(fd.get('title')||'').trim();
   if(!title){toast('Give the task a name.');return false}
   const old=id?items.get(id):null,date=fd.get('day')||'',time=fd.get('time')||'',dur=Number(fd.get('dur'))||(old&&old.est)||60,rv=fd.get('rep')||'',rtext=fd.get('repText')||'';
@@ -3137,6 +3143,34 @@ function saveTask(id,fd){
     else addSession(tid,date,start,dur,rp,remind);
   }else if(prim)del(prim[0]);
   return true;
+}
+/* The + window reads the name like quick add: "Swim tomorrow 8:00 1h p1 @gym #Health /Sport every monday".
+   What it finds fills the fields (date, time, duration, priority, labels, board/list, repeat) and leaves the name. */
+function quickFd(fd){
+  const raw=String(fd.get('title')||'').trim();if(!raw)return;
+  const q=parseQuick(raw,String(fd.get('day')||''));if(!q.title)return;
+  if(q.title===raw.replace(/\s+/g,' '))return;
+  fd.set('title',q.title);
+  if(q.priority)fd.set('priority',String(q.priority));
+  if(q.labels.length)fd.set('labels',(String(fd.get('labels')||'')+' '+q.labels.join(' ')).trim());
+  if(q.dur!=null)fd.set('dur',String(q.dur));
+  const d=q.date||q.day;if(d)fd.set('day',d);
+  if(q.time!=null)fd.set('time',hm(q.time));
+  if(q.repeat){const m=/\bevery\s+(\d+\s+)?\S+/i.exec(raw);if(m){fd.set('rep','__custom');fd.set('repText',m[0])}}
+  if(q.project&&fd.has('loc')){
+    const name=q.project.toLowerCase(),hit=byKind('project').find(e=>e[1].name.toLowerCase()===name)||byKind('project').find(e=>e[1].name.toLowerCase().startsWith(name));
+    if(hit){let sid='';const secs=hit[1].sections||[],sn=(q.section||'').toLowerCase();
+      if(sn){const x=secs.find(x=>x.name.toLowerCase()===sn)||secs.find(x=>x.name.toLowerCase().startsWith(sn))||secs.find(x=>x.name.toLowerCase().split(/\s+/).includes(sn));if(x)sid=x.id}
+      fd.set('loc',hit[0]+'|'+sid)}
+    else toast('No board called “'+q.project+'”. The task stays where it was.');
+  }else if(q.section&&fd.has('loc')){
+    const v=String(fd.get('loc')||'|'),pid=v.slice(0,v.indexOf('|')),p=pid&&items.get(pid),sn=q.section.toLowerCase();
+    // a list of the board in the window first, then any board's; names match whole, from the start, or by a word ("Sport" finds "HEALTH Sport")
+    const boards=(p?[[pid,p]]:[]).concat(byKind('project').filter(e=>e[0]!==pid).sort(byOrder));
+    const tests=[n=>n===sn,n=>n.startsWith(sn),n=>n.split(/\s+/).includes(sn)];let hit=null;
+    for(const t of tests){for(const [bid,bo] of boards){const x=(bo.sections||[]).find(x=>t(x.name.toLowerCase()));if(x){hit=[bid,x.id];break}}if(hit)break}
+    if(hit)fd.set('loc',hit[0]+'|'+hit[1]);else toast('No list called “'+q.section+'”. The task stays where it was.');
+  }
 }
 function openCal(id,preset,occ){
   const e=id?items.get(id):Object.assign({title:'',date:tdy(),start:9*60,dur:60,allDay:false},preset||{});
@@ -3384,6 +3418,7 @@ const ACT={
   next:()=>{stepAnchor(1);render()},
   today:()=>{st.anchor=new Date();render();if(st.span!=='month')$('#cal').scrollTop=Math.max(0,(new Date().getHours()-8)*H)},
   dictate:()=>startDictation(st.proj),
+  saveAnother:()=>saveAnother(),
   newTask:()=>openTask(null,st.proj==='@today'?{day:tdy()}:null),
   rules:()=>openRules(),
   editList:(b,id)=>{const pid=id||curPid();if(pid)openProject(pid);else toast('Pick one of your own sections in the menu first.')},
