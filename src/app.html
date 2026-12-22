@@ -47,6 +47,7 @@ input[type=text],input[type=password],input[type=date],input[type=time],select,t
 .tabs{display:flex;background:var(--sunk);border-radius:var(--r);padding:2px}
 .tab{border:0;background:transparent;padding:5px 11px;border-radius:6px;color:var(--mute)}
 .tab[aria-selected="true"]{background:var(--surface);color:var(--ink);font-weight:600}
+#tab-cal{display:none}   /* the Calendar view: phones only */
 .nav{display:flex;align-items:center;gap:4px}
 #range{font-family:var(--f-display);font-weight:500;font-size:13px;margin-left:4px;font-variant-numeric:tabular-nums}
 .tools{display:flex;flex-wrap:nowrap;gap:6px;margin-left:auto;align-items:center}
@@ -441,6 +442,14 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
   #main.plan #side{padding-left:0}
   .tools{margin-left:0}
   #main.zones #zones{grid-template-columns:minmax(0,1fr)}
+  /* Calendar: Plan's calendar alone, full screen */
+  #tab-cal{display:inline-block}
+  #main.plan.calonly{grid-template-rows:minmax(0,1fr)}
+  #main.plan.calonly #side{display:none}
+  body[data-view="cal"] header.top>.railopts{display:none}
+  body[data-view="cal"] header.top{flex-wrap:wrap;row-gap:6px;overflow:visible}
+  body[data-view="cal"] header.top .tools{margin-left:0;flex-wrap:wrap;row-gap:6px}
+  body[data-view="cal"] header.top .search,body[data-view="cal"] #btn-rules{display:none}   /* room for the calendar: search and Rules stay in the other views */
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -450,6 +459,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
   <div class="tabs">
     <button class="tab" data-act="view" data-v="board" id="tab-board">Board</button>
     <button class="tab" data-act="view" data-v="plan" id="tab-plan">Plan</button>
+    <button class="tab" data-act="view" data-v="cal" id="tab-cal">Calendar</button>
     <button class="tab" data-act="view" data-v="zones" id="tab-zones">Routine</button>
   </div>
   <div class="nav">
@@ -608,7 +618,11 @@ const st=Object.assign({view:'plan',span:'week',proj:'@today',label:'',sort:'man
 st.anchor=new Date();
 // Opened from the home-screen icon (start address ?app=1): start on today, with the Today list and today's agenda
 try{if(new URLSearchParams(location.search).get('app')==='1'){st.view='plan';st.span='day';st.proj='@today';history.replaceState(null,'',location.pathname+location.hash)}}catch(e){}
-const saveUi=()=>lsSet('poolplan.ui',{view:st.view==='zones'?'plan':st.view,span:st.span,proj:st.proj});
+const saveUi=()=>lsSet('poolplan.ui',{view:st.view==='zones'?'plan':st.view,span:st.span,proj:st.proj,calOnly:!!st.calOnly});
+// the Calendar view (phones): Plan with only its calendar
+const isPhone=()=>window.matchMedia('(max-width:560px)').matches;
+const calView=()=>st.view==='plan'&&!!st.calOnly&&isPhone();
+try{window.matchMedia('(max-width:560px)').addEventListener('change',()=>{if(st.calOnly&&typeof render==='function')render()})}catch(e){}
 const LS='poolplan.items';
 const queues=new Map();
 let drag=null, pendingRender=false, boardBusy=false;
@@ -1550,8 +1564,8 @@ async function dictateSave(text,loc,today){
 // the app opens a task, a list or a day when a widget is tapped
 // from the list widget the app opens in Board on that widget's list, from the calendar widget in Plan (with the calendar)
 function widgetView(from,lk){
-  if(from==='list'){st.view='board';if(lk&&(lk.charAt(0)==='@'||items.has(lk)))st.proj=lk}
-  else if(from==='cal')st.view='plan';
+  if(from==='list'){st.view='board';st.calOnly=false;if(lk&&(lk.charAt(0)==='@'||items.has(lk)))st.proj=lk}
+  else if(from==='cal'){st.view='plan';st.calOnly=true}   // on a phone: the Calendar view
   else return;
   saveUi();render();
 }
@@ -1584,8 +1598,10 @@ function renderTop(){
     t+=' · Week '+isoWeek(a);
   }
   $('#range').textContent=t;
-  $('#main').className=st.view;document.body.dataset.view=st.view;
-  ['plan','board','zones'].forEach(v=>$('#tab-'+v).setAttribute('aria-selected',st.view===v));
+  const cv=calView();
+  $('#main').className=st.view+(cv?' calonly':'');document.body.dataset.view=cv?'cal':st.view;
+  ['plan','board','zones'].forEach(v=>$('#tab-'+v).setAttribute('aria-selected',st.view===v&&!cv));
+  $('#tab-cal').setAttribute('aria-selected',cv);
   ['day','3','5','week','month'].forEach(v=>$('#span-'+v).setAttribute('aria-selected',st.span===v));
 }
 // Sending status floats in a corner so the page never shifts. Quick saves show nothing; only a slow or failed one shows.
@@ -1639,7 +1655,7 @@ function renderIndex(){
 function placeRailOpts(){
   const ro=$('#railopts'),nt=$('#btn-new-task'),tabs=$('header.top>.tabs'),row=$('#side>.railrow'),ps=$('#proj-sel');if(!ro||!tabs||!row)return;
   const mic=$('#btn-mic'),last=mic||nt;
-  if(st.view==='board'||st.view==='zones'){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||tabs))(last||tabs).after(ro)}
+  if(st.view==='board'||st.view==='zones'||calView()){if(nt&&nt.previousElementSibling!==tabs)tabs.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||tabs))(last||tabs).after(ro)}
   else{if(nt&&nt.previousElementSibling!==ps)ps.after(nt);if(mic&&mic.previousElementSibling!==nt)nt.after(mic);if(ro.previousElementSibling!==(last||ps))(last||ps).after(ro)}
 }
 function renderRail(){
@@ -3355,7 +3371,7 @@ const ACT={
     if(!/^\d\d:\d\d$/.test(tm||'')){toast('Pick a time for the reminder.');return}
     const a=remCur();if(!a.some(x=>x.day===dd&&x.time===tm))a.push({day:dd,time:tm});remSet(a);if(box)delete box.dataset.mode;remBox()},
   remCancel:()=>{const box=$('#rem-box');if(box)delete box.dataset.mode;remBox()},
-  view:b=>{st.view=b.dataset.v;saveUi();if(st.view==='zones')migrateBands();render()},
+  view:b=>{const v=b.dataset.v;st.calOnly=v==='cal';st.view=v==='cal'?'plan':v;saveUi();if(st.view==='zones')migrateBands();render()},
   zsel:(b,id)=>{zsel=id||'';renderZones()},
   zedit:(b,id)=>openZone(id),
   zadd:()=>{const n=$('#z-name'),name=n.value.trim();if(!name){toast('Give the routine block a name.');n.focus();return}const c=$('#zones').querySelector('input[name=zcolor]:checked'),id=nid();n.value='';zsel=id;put(id,{kind:'zone',name:name,color:c?+c.value:1,order:Date.now()})},
