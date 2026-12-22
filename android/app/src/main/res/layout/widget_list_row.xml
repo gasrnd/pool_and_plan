@@ -14,10 +14,15 @@
             android:layout_width="3dp" android:layout_height="match_parent"
             android:layout_marginTop="2dp" android:layout_marginBottom="2dp"
             android:src="@drawable/w_strip" android:scaleType="fitXY" android:contentDescription="@null" />
-        <ImageView android:id="@+id/w_row_dot"
-            android:layout_width="16dp" android:layout_height="16dp"
-            android:layout_marginStart="7dp" android:layout_marginTop="7dp"
-            android:src="@drawable/w_ring" android:contentDescription="@null" />
+        <!-- the ring: a tap completes the task (a bigger target than the ring itself) -->
+        <FrameLayout android:id="@+id/w_row_tick"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:paddingStart="5dp" android:paddingEnd="2dp" android:paddingTop="5dp" android:paddingBottom="7dp">
+            <ImageView android:id="@+id/w_row_dot"
+                android:layout_width="16dp" android:layout_height="16dp"
+                android:layout_marginStart="2dp" android:layout_marginTop="2dp"
+                android:src="@drawable/w_ring" android:contentDescription="Complete" />
+        </FrameLayout>
         <LinearLayout
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:orientation="vertical"

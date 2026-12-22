@@ -29,6 +29,15 @@
             </intent-filter>
         </activity>
 
+        <!-- list widget taps: the ring completes a task without opening the app, the rest opens the app -->
+        <activity
+            android:name=".WidgetAction"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <activity
             android:name=".ListConfigActivity"
             android:exported="true"

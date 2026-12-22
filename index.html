@@ -1519,7 +1519,13 @@ if(ANDROID&&SNAPMODE){
   const t0=Date.now(),w=setInterval(()=>{
     const synced=TD.accounts.length&&TD.accounts.every(a=>a.lastOk>=t0);
     if((loaded&&synced)||(!TD.accounts.length&&Date.now()-t0>3000)||Date.now()-t0>75000){
-      clearInterval(w);setTimeout(()=>{androidSnap(true);try{window.PPAndroid.snapshotDone()}catch(e){}},1500);
+      clearInterval(w);
+      // a task ticked in the list widget (?complete=ID): complete it as the app does, wait until Todoist has it, then the picture
+      const ids=(new URLSearchParams(location.search).get('complete')||'').split(',').filter(Boolean);
+      ids.forEach(id=>{const t=items.get(id);if(t&&t.kind==='task'&&!isDone(t))completeTask(id)});
+      const t1=Date.now(),fin=()=>{androidSnap(true);try{window.PPAndroid.snapshotDone()}catch(e){}};
+      if(!ids.length){setTimeout(fin,1500);return}
+      const q=setInterval(()=>{if((!TD.queue.length&&!TD.sending&&!TD.dirty.size)||Date.now()-t1>30000){clearInterval(q);setTimeout(fin,800)}},300);
     }
   },500);
 }
@@ -2025,7 +2031,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-22 11:58'.startsWith('__')?'':'2026-12-22 11:58';
+const PPVER='2026-12-22 11:59'.startsWith('__')?'':'2026-12-22 11:59';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){

@@ -39,4 +39,41 @@ object Store {
         for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); if (o.optString("key") == key) return o }
         return null
     }
+
+    /** Takes a task out of the picture right away (it was ticked in a widget); the next picture from the app confirms it. */
+    fun dropTask(c: Context, id: String) {
+        val snap = snapshot(c) ?: return
+        fun walk(o: Any?) {
+            when (o) {
+                is JSONObject -> {
+                    val its = o.optJSONArray("items")
+                    if (its != null) {
+                        val keep = JSONArray()
+                        var gone = 0
+                        for (i in 0 until its.length()) {
+                            val x = its.opt(i)
+                            if (x is JSONObject && x.optString("id") == id) gone++ else keep.put(x)
+                        }
+                        if (gone > 0) {
+                            o.put("items", keep)
+                            if (o.has("count")) o.put("count", maxOf(0, o.optInt("count") - gone))
+                        }
+                    }
+                    val ks = o.keys().asSequence().toList()
+                    for (k in ks) { val v = o.opt(k); if (v is JSONObject || v is JSONArray) walk(v) }
+                }
+                is JSONArray -> for (i in 0 until o.length()) walk(o.opt(i))
+            }
+        }
+        walk(snap)
+        // a list's count is the sum of its groups
+        snap.optJSONArray("lists")?.let { ls ->
+            for (i in 0 until ls.length()) {
+                val l = ls.optJSONObject(i) ?: continue
+                val gs = l.optJSONArray("groups") ?: continue
+                if (l.has("count")) l.put("count", (0 until gs.length()).sumOf { gs.optJSONObject(it)?.optJSONArray("items")?.length() ?: 0 })
+            }
+        }
+        prefs(c).edit().putString("snap", snap.toString()).apply()
+    }
 }

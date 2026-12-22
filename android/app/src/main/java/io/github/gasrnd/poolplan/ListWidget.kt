@@ -45,8 +45,8 @@ class ListWidget : AppWidgetProvider() {
             rv.setEmptyView(R.id.w_list, R.id.w_empty)
             rv.setTextViewText(R.id.w_empty, if (Store.snapshot(c) == null) "Open Pool & Plan once to fill this widget." else "Nothing here.")
 
-            // a tapped row opens its task (the row adds which one)
-            val rowTap = Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            // a tapped row opens its task, a tapped ring completes it (the row adds which one; WidgetAction sorts them out)
+            val rowTap = Intent(c, WidgetAction::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
                 .putExtra("from", "list").putExtra("list", key)
             rv.setPendingIntentTemplate(R.id.w_list,
                 PendingIntent.getActivity(c, id, rowTap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE))

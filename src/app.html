@@ -1502,7 +1502,13 @@ if(ANDROID&&SNAPMODE){
   const t0=Date.now(),w=setInterval(()=>{
     const synced=TD.accounts.length&&TD.accounts.every(a=>a.lastOk>=t0);
     if((loaded&&synced)||(!TD.accounts.length&&Date.now()-t0>3000)||Date.now()-t0>75000){
-      clearInterval(w);setTimeout(()=>{androidSnap(true);try{window.PPAndroid.snapshotDone()}catch(e){}},1500);
+      clearInterval(w);
+      // a task ticked in the list widget (?complete=ID): complete it as the app does, wait until Todoist has it, then the picture
+      const ids=(new URLSearchParams(location.search).get('complete')||'').split(',').filter(Boolean);
+      ids.forEach(id=>{const t=items.get(id);if(t&&t.kind==='task'&&!isDone(t))completeTask(id)});
+      const t1=Date.now(),fin=()=>{androidSnap(true);try{window.PPAndroid.snapshotDone()}catch(e){}};
+      if(!ids.length){setTimeout(fin,1500);return}
+      const q=setInterval(()=>{if((!TD.queue.length&&!TD.sending&&!TD.dirty.size)||Date.now()-t1>30000){clearInterval(q);setTimeout(fin,800)}},300);
     }
   },500);
 }
