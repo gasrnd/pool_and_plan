@@ -14,6 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -43,6 +44,18 @@ class CalWidget : AppWidgetProvider() {
                 val mode = intent.getStringExtra("mode") ?: return
                 if (id < 0) return
                 Store.setCalMode(c, id, mode)
+                Store.setCalMonth(c, id, null)
+                update(c, AppWidgetManager.getInstance(c), id)
+            }
+            ACTION_MONTH -> {
+                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+                if (id < 0) return
+                val step = intent.getIntExtra("step", 0)
+                val now = YearMonth.now()
+                val cur = Store.calMonth(c, id)?.let { try { YearMonth.parse(it) } catch (_: Exception) { null } } ?: now
+                // one month back to six ahead: what the app's picture covers
+                val next = if (step == 0) now else cur.plusMonths(step.toLong()).let { if (it < now.minusMonths(1)) now.minusMonths(1) else if (it > now.plusMonths(6)) now.plusMonths(6) else it }
+                Store.setCalMonth(c, id, if (next == now) null else next.toString())
                 update(c, AppWidgetManager.getInstance(c), id)
             }
         }
@@ -51,6 +64,7 @@ class CalWidget : AppWidgetProvider() {
     companion object {
         const val ACTION_REFRESH = "io.github.gasrnd.poolplan.CAL_REFRESH"
         const val ACTION_MODE = "io.github.gasrnd.poolplan.CAL_MODE"
+        const val ACTION_MONTH = "io.github.gasrnd.poolplan.CAL_MONTH"
         private val MODES = listOf("1" to R.id.m1, "3" to R.id.m3, "5" to R.id.m5, "w" to R.id.mw, "m" to R.id.mm)
         private val COLS = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6)
         private val LABELS = intArrayOf(R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6)
@@ -95,10 +109,26 @@ class CalWidget : AppWidgetProvider() {
                 rv.setOnClickPendingIntent(view, PendingIntent.getBroadcast(c, 700000 + id * 10 + i, tap, IMM))
             }
             rv.setTextViewText(R.id.cal_updated, Widgets.updatedText(c))
-            val today = LocalDate.now()
-            rv.setTextViewText(R.id.cal_title,
-                if (mode == "m") today.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() }
-                else "Calendar")
+            if (mode == "m") {
+                val ym = shownMonth(c, id)
+                val name = ym.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).replaceFirstChar { it.uppercase() }
+                rv.setTextViewText(R.id.cal_title, if (ym.year != LocalDate.now().year) "$name ${ym.year}" else name)
+                // ‹ › change month; the month's name goes back to this month
+                listOf(R.id.cal_prev to -1, R.id.cal_next to 1, R.id.cal_title to 0).forEachIndexed { i, (view, step) ->
+                    val tap = Intent(c, CalWidget::class.java).setAction(ACTION_MONTH)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).putExtra("step", step)
+                    rv.setOnClickPendingIntent(view, PendingIntent.getBroadcast(c, 750000 + id * 10 + i, tap, IMM))
+                }
+                val now = YearMonth.now()
+                rv.setViewVisibility(R.id.cal_prev, if (ym > now.minusMonths(1)) View.VISIBLE else View.INVISIBLE)
+                rv.setViewVisibility(R.id.cal_next, if (ym < now.plusMonths(6)) View.VISIBLE else View.INVISIBLE)
+            } else rv.setTextViewText(R.id.cal_title, "Calendar")
+        }
+
+        private fun shownMonth(c: Context, id: Int): YearMonth {
+            val now = YearMonth.now()
+            val ym = Store.calMonth(c, id)?.let { try { YearMonth.parse(it) } catch (_: Exception) { null } } ?: return now
+            return if (ym < now.minusMonths(1) || ym > now.plusMonths(6)) now else ym
         }
 
         /** 1, 3, 5 days from today, or the week from Monday. */
@@ -172,9 +202,10 @@ class CalWidget : AppWidgetProvider() {
         /** The month as a grid of weeks; each day lists its events (trips first) and then its time blocks. */
         private fun month(c: Context, rv: RemoteViews, id: Int, cal: JSONObject, days: JSONArray, index: Map<String, Int>, h: Int) {
             val today = LocalDate.now()
-            val firstOfMonth = today.withDayOfMonth(1)
+            val ym = shownMonth(c, id)
+            val firstOfMonth = ym.atDay(1)
             val start = firstOfMonth.with(DayOfWeek.MONDAY).let { if (it.isAfter(firstOfMonth)) it.minusWeeks(1) else it }
-            val end = today.withDayOfMonth(today.lengthOfMonth())
+            val end = ym.atEndOfMonth()
             val weeks = ((end.toEpochDay() - start.toEpochDay()) / 7 + 1).toInt()
             val room = maxOf(1, ((h - 70) / weeks - 14) / 15)
 
@@ -197,7 +228,7 @@ class CalWidget : AppWidgetProvider() {
                     num.setTextViewText(R.id.mday, d.dayOfMonth.toString())
                     when {
                         d == today -> { num.setTextColor(R.id.mday, c.getColor(R.color.w_accent)) }
-                        d.month != today.month -> num.setTextColor(R.id.mday, c.getColor(R.color.w_mute))
+                        d.month != ym.month -> num.setTextColor(R.id.mday, c.getColor(R.color.w_mute))
                     }
                     row.addView(cid, num)
                     val pos = index[d.toString()]

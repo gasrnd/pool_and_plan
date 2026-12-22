@@ -24,6 +24,10 @@ object Store {
     fun calMode(c: Context, widgetId: Int): String? = prefs(c).getString("cal_$widgetId", null)
     fun setCalMode(c: Context, widgetId: Int, mode: String) = prefs(c).edit().putString("cal_$widgetId", mode).apply()
 
+    /** The month the calendar widget shows ("2027-01"); null = the current month. */
+    fun calMonth(c: Context, widgetId: Int): String? = prefs(c).getString("calm_$widgetId", null)
+    fun setCalMonth(c: Context, widgetId: Int, ym: String?) = prefs(c).edit().apply { if (ym == null) remove("calm_$widgetId") else putString("calm_$widgetId", ym) }.apply()
+
     /** The lists in the picture, as (key, name) pairs; Today and Upcoming when there is no picture yet. */
     fun lists(c: Context): List<Pair<String, String>> {
         val arr: JSONArray = snapshot(c)?.optJSONArray("lists") ?: return listOf("@today" to "Today", "@days" to "Upcoming")
