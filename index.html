@@ -1860,7 +1860,8 @@ function renderMonth(cal){
     // 1. bars for anything without a time that lasts several days (events and tasks)
     const bars=[];
     tasks.forEach(([id,t])=>{
-      if(!t.day||(t.days||1)<2||hasSes.has(id))return;const L=lastDay(t);if(t.day>keys[6]||L<keys[0])return;
+      if(!isEvent(t)||!t.day||(t.days||1)<2||hasSes.has(id))return;const L=lastDay(t);   // like the other views: only events and time blocks
+      if(t.day>keys[6]||L<keys[0])return;
       bars.push({id:id,t:t,ev:isEvent(t),a:Math.max(0,diffDays(keys[0],t.day)),b:Math.min(6,diffDays(keys[0],L)),cs:t.day<keys[0],ce:L>keys[6]});
     });
     oldEv.forEach(([id,e])=>{if(!e.allDay||e.repeat||!e.end||e.end===e.date||e.date>keys[6]||e.end<keys[0])return;
@@ -1881,7 +1882,7 @@ function renderMonth(cal){
         const c={r:evRank(t),s:s.start,p:t.priority||4,h:'<div class="'+chipCls(t)+(n.done?' is-done':'')+'" data-id="'+id+'" data-date="'+k+'" tabindex="0" role="button"><b class="mt">'+hm(s.start)+'</b> '+fmt(n.title)+'</div>'};
         (isEvent(t)?evs:tks).push(c)});
       tasks.forEach(([id,t])=>{
-        if(!t.day||(t.days||1)>1||hasSes.has(id))return;
+        if(!isEvent(t)||!t.day||(t.days||1)>1||hasSes.has(id))return;   // tasks without a time aren't on the calendar, as in the other views
         if(!(t.recur?occursOn({date:t.day,repeat:t.recur},k):t.day===k))return;
         (isEvent(t)?evs:tks).push({r:evRank(t),s:-1,p:t.priority||4,h:'<div class="'+chipCls(t)+(isDone(t)?' is-done':'')+'" data-task="'+id+'" tabindex="0" role="button">'+fmt(t.title)+'</div>'});
       });
@@ -2002,7 +2003,7 @@ function runGet(){try{return JSON.parse(localStorage.getItem(PRUN)||'null')}catc
 function runSet(o){try{localStorage.setItem(PRUN,JSON.stringify(o))}catch(e){}}
 const POMO={det:null,ctl:null,perm:'',awaySince:0,lockedSeen:false,lastTick:0,err:''};
 /* ---------- version: written in by build.py; the site's version.txt says whether a newer one is out ---------- */
-const PPVER='2026-12-21 11:40'.startsWith('__')?'':'2026-12-21 11:40';
+const PPVER='2026-12-22 11:07'.startsWith('__')?'':'2026-12-22 11:07';
 let ppNewer='';
 function verRender(){const el=$('#m-ver');if(!el)return;el.innerHTML='Version '+(PPVER?esc(PPVER)+' UTC':'(not built)')+(ppNewer?'<br><b>Newer version: '+esc(ppNewer)+'</b><br><button type="button" data-act="verReload" id="m-reload">Reload to update</button>':'')}
 async function verCheck(){
