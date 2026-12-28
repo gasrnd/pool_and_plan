@@ -80,6 +80,11 @@ class CalWidget : AppWidgetProvider() {
             val o = m.getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180)
+            m.updateAppWidget(id, build(c, id, w, h))
+        }
+
+        /** The widget's picture for a size in dp (also used by the tests). */
+        fun build(c: Context, id: Int, w: Int, h: Int): RemoteViews {
             val mode = Store.calMode(c, id) ?: when { w < 200 -> "1"; w < 330 -> "3"; else -> "5" }
             val rv = RemoteViews(c.packageName, if (mode == "m") R.layout.widget_cal_month else R.layout.widget_cal)
             header(c, rv, id, mode)
@@ -90,13 +95,13 @@ class CalWidget : AppWidgetProvider() {
             if (cal == null || keys == null || days == null || keys.length() == 0) {
                 rv.setTextViewText(R.id.cal_empty, "Open Pool & Plan once to fill this widget.")
                 rv.setViewVisibility(R.id.cal_empty, View.VISIBLE)
-                m.updateAppWidget(id, rv); return
+                return rv
             }
             rv.setViewVisibility(R.id.cal_empty, View.GONE)
             val index = HashMap<String, Int>()
             for (i in 0 until keys.length()) index[keys.getString(i)] = i
             if (mode == "m") month(c, rv, id, cal, days, index, h) else dayViews(c, rv, id, mode, cal, days, index, w, h)
-            m.updateAppWidget(id, rv)
+            return rv
         }
 
         private fun header(c: Context, rv: RemoteViews, id: Int, mode: String) {
