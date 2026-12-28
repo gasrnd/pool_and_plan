@@ -69,7 +69,6 @@ class CalWidget : AppWidgetProvider() {
         private val COLS = intArrayOf(R.id.c0, R.id.c1, R.id.c2, R.id.c3, R.id.c4, R.id.c5, R.id.c6)
         private val LABELS = intArrayOf(R.id.d0, R.id.d1, R.id.d2, R.id.d3, R.id.d4, R.id.d5, R.id.d6)
         private val CELLS = intArrayOf(R.id.b0, R.id.b1, R.id.b2, R.id.b3, R.id.b4, R.id.b5, R.id.b6)
-        private val MCELLS = intArrayOf(R.id.mc0, R.id.mc1, R.id.mc2, R.id.mc3, R.id.mc4, R.id.mc5, R.id.mc6)
         private const val IMM = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
         private fun tint(color: Int, alpha: Int) = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
@@ -100,7 +99,7 @@ class CalWidget : AppWidgetProvider() {
             rv.setViewVisibility(R.id.cal_empty, View.GONE)
             val index = HashMap<String, Int>()
             for (i in 0 until keys.length()) index[keys.getString(i)] = i
-            if (mode == "m") month(c, rv, id, cal, days, index, h) else dayViews(c, rv, id, mode, cal, days, index, w, h)
+            if (mode == "m") month(c, rv, id, cal, days, index, w, h) else dayViews(c, rv, id, mode, cal, days, index, w, h)
             return rv
         }
 
@@ -204,74 +203,33 @@ class CalWidget : AppWidgetProvider() {
             }
         }
 
-        /** The month as a grid of weeks; each day lists its events (trips first) and then its time blocks. */
-        private fun month(c: Context, rv: RemoteViews, id: Int, cal: JSONObject, days: JSONArray, index: Map<String, Int>, h: Int) {
-            val today = LocalDate.now()
+        private val MROWS = intArrayOf(R.id.mr0, R.id.mr1, R.id.mr2, R.id.mr3, R.id.mr4, R.id.mr5)
+        private val MTAPS = arrayOf(
+            intArrayOf(R.id.mt00, R.id.mt01, R.id.mt02, R.id.mt03, R.id.mt04, R.id.mt05, R.id.mt06),
+            intArrayOf(R.id.mt10, R.id.mt11, R.id.mt12, R.id.mt13, R.id.mt14, R.id.mt15, R.id.mt16),
+            intArrayOf(R.id.mt20, R.id.mt21, R.id.mt22, R.id.mt23, R.id.mt24, R.id.mt25, R.id.mt26),
+            intArrayOf(R.id.mt30, R.id.mt31, R.id.mt32, R.id.mt33, R.id.mt34, R.id.mt35, R.id.mt36),
+            intArrayOf(R.id.mt40, R.id.mt41, R.id.mt42, R.id.mt43, R.id.mt44, R.id.mt45, R.id.mt46),
+            intArrayOf(R.id.mt50, R.id.mt51, R.id.mt52, R.id.mt53, R.id.mt54, R.id.mt55, R.id.mt56))
+
+        /** The month as a grid of weeks, drawn as one picture; each day is a tap target that opens it. */
+        private fun month(c: Context, rv: RemoteViews, id: Int, cal: JSONObject, days: JSONArray, index: Map<String, Int>, w: Int, h: Int) {
             val ym = shownMonth(c, id)
             val firstOfMonth = ym.atDay(1)
             val start = firstOfMonth.with(DayOfWeek.MONDAY).let { if (it.isAfter(firstOfMonth)) it.minusWeeks(1) else it }
             val end = ym.atEndOfMonth()
-            val weeks = ((end.toEpochDay() - start.toEpochDay()) / 7 + 1).toInt()
-            val room = maxOf(1, ((h - 70) / weeks - 14) / 15)
-
-            // which events cover each day (by position in the picture)
-            val bars = cal.optJSONArray("bars")
-            val byDay = HashMap<Int, MutableList<JSONObject>>()
-            if (bars != null) for (bi in 0 until bars.length()) {
-                val b = bars.getJSONObject(bi)
-                for (k in b.optInt("a")..b.optInt("b")) byDay.getOrPut(k) { mutableListOf() }.add(b)
-            }
-
-            rv.removeAllViews(R.id.month_rows)
-            var cell = 0
-            for (wk in 0 until weeks) {
-                val row = RemoteViews(c.packageName, R.layout.widget_cal_mrow)
-                for (dw in 0 until 7) {
-                    val d = start.plusDays((wk * 7 + dw).toLong())
-                    val cid = MCELLS[dw]
-                    val num = RemoteViews(c.packageName, R.layout.widget_cal_mday)
-                    num.setTextViewText(R.id.mday, d.dayOfMonth.toString())
-                    when {
-                        d == today -> { num.setTextColor(R.id.mday, c.getColor(R.color.w_accent)) }
-                        d.month != ym.month -> num.setTextColor(R.id.mday, c.getColor(R.color.w_mute))
-                    }
-                    row.addView(cid, num)
-                    val pos = index[d.toString()]
-                    if (pos != null) {
-                        val evs = byDay[pos] ?: emptyList<JSONObject>()
-                        val bl = days.getJSONObject(pos).optJSONArray("blocks")
-                        val total = evs.size + (bl?.length() ?: 0)
-                        val fit = if (total > room) room - 1 else total
-                        var shown = 0
-                        for (b in evs) {
-                            if (shown >= fit) break
-                            val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
-                            val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
-                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x40 else 0xA8))
-                            // the name on the first day and on each Monday; a plain band on the other days
-                            chip.setTextViewText(R.id.mchip, if (pos == b.optInt("a") || dw == 0) b.optString("t") else "")
-                            row.addView(cid, chip); shown++
-                        }
-                        if (bl != null) for (j in 0 until bl.length()) {
-                            if (shown >= fit) break
-                            val b = bl.getJSONObject(j)
-                            val chip = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
-                            val col = Widgets.color(b.optInt("pr", 4), b.optInt("ec"))
-                            chip.setInt(R.id.mchip, "setBackgroundColor", tint(col, if (b.optBoolean("done")) 0x30 else 0x70))
-                            chip.setTextViewText(R.id.mchip, b.optString("s") + " " + b.optString("t"))
-                            row.addView(cid, chip); shown++
-                        }
-                        if (total > fit) {
-                            val more = RemoteViews(c.packageName, R.layout.widget_cal_mchip)
-                            more.setTextViewText(R.id.mchip, "+" + (total - fit))
-                            more.setTextColor(R.id.mchip, c.getColor(R.color.w_mute))
-                            row.addView(cid, more)
-                        }
-                    }
-                    row.setOnClickPendingIntent(cid, open(c, 800000 + id * 100 + cell, "day", d.toString()))
-                    cell++
+            val weeks = ((end.toEpochDay() - start.toEpochDay()) / 7 + 1).toInt().coerceIn(4, 6)
+            for (r in 0 until 6) {
+                rv.setViewVisibility(MROWS[r], if (r < weeks) View.VISIBLE else View.GONE)
+                if (r >= weeks) continue
+                for (k in 0 until 7) {
+                    val d = start.plusDays((r * 7 + k).toLong())
+                    rv.setOnClickPendingIntent(MTAPS[r][k], open(c, 800000 + id * 100 + r * 7 + k, "day", d.toString()))
                 }
-                rv.addView(R.id.month_rows, row)
+            }
+            try {
+                rv.setImageViewBitmap(R.id.month_grid, MonthRenderer.draw(c, w - 14, maxOf(60, h - 84), ym, start, weeks, cal, days, index))
+            } catch (_: Exception) {
             }
         }
     }

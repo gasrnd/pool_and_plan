@@ -53,6 +53,71 @@
     </LinearLayout>
     <TextView android:id="@+id/cal_empty" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:gravity="center" android:padding="12dp" android:textSize="13sp" android:textColor="@color/w_mute" />
-    <LinearLayout android:id="@+id/month_rows" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:orientation="vertical" />
+    <!-- the month as one picture (MonthRenderer), with a tap target per day on top -->
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:paddingTop="2dp">
+        <ImageView android:id="@+id/month_grid" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="fitXY" android:contentDescription="Month" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+            <LinearLayout android:id="@+id/mr0" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt00" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt01" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt02" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt03" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt04" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt05" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt06" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/mr1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt10" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt11" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt12" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt13" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt14" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt15" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt16" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/mr2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt20" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt21" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt22" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt23" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt24" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt25" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt26" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/mr3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt30" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt31" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt32" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt33" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt34" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt35" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt36" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/mr4" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt40" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt41" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt42" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt43" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt44" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt45" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt46" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout android:id="@+id/mr5" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+                android:orientation="horizontal">
+                <TextView android:id="@+id/mt50" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt51" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt52" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt53" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt54" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt55" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+                <TextView android:id="@+id/mt56" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
