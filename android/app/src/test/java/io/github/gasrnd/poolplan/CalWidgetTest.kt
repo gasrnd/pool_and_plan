@@ -1,6 +1,8 @@
 package io.github.gasrnd.poolplan
 
 import android.content.Context
+import android.os.Parcel
+import android.widget.RemoteViews
 import android.widget.FrameLayout
 import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
@@ -36,7 +38,11 @@ class CalWidgetTest {
 
     private fun applyAll(label: String) {
         for ((w, h) in listOf(250 to 180, 330 to 300, 400 to 520, 180 to 110)) {
-            val rv = CalWidget.build(c, 1, w, h)
+            val built = CalWidget.build(c, 1, w, h)
+            // through a parcel, as it travels to the home screen
+            val p = Parcel.obtain(); built.writeToParcel(p, 0); val size = p.dataSize(); p.setDataPosition(0)
+            val rv = RemoteViews.CREATOR.createFromParcel(p); p.recycle()
+            print("size ${size / 1024} KB  ")
             try {
                 rv.apply(c, FrameLayout(c))
                 println("OK   $label ${w}x$h")
