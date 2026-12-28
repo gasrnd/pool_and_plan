@@ -3,7 +3,7 @@ name: Widget tests
 
 on:
   push:
-    branches: [main, widget-debug]
+    branches: [main]
     paths: ["android/**", ".github/workflows/widget-test.yml"]
   workflow_dispatch:
 
