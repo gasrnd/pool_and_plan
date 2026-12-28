@@ -26,7 +26,7 @@ A personal GTD planner. Todoist is the backend (two accounts):
 Layout: a pool of tasks (boards → lists) on the left, a 06:00–23:00 calendar for time blocking on the right, Routine zones shaded behind the calendar.
 
 - Repo: `gasrnd/pool_and_plan` (formerly pool_and_week). Web: https://gasrnd.github.io/pool_and_plan/ (GitHub Pages from `main`).
-- Android wrapper app: built by GitHub Actions, released as `android-N` (version 1.0.N), installed by the user with **Obtainium**. Latest: android-24 (1.0.24).
+- Android wrapper app: built by GitHub Actions, released as `android-N` (version 1.0.N), installed by the user with **Obtainium**. Latest: android-25 (1.0.25).
 
 ## Files
 
@@ -72,7 +72,7 @@ The old in-app dictation code (`openDictated`, `dictateSave` via Todoist quick a
 - `MainActivity.kt`: WebView on `https://gasrnd.github.io/pool_and_plan/?app=1`, JS bridge `PPAndroid` (`PPBridge.kt`: `setSnapshot`, `snapshotDone`, `dictate` → opens Claude, `showKeyboard`, `clipImage` → clipboard picture as `{name,type,b64}`), `openIntent(kind,id,from,list)`, file chooser, `onPermissionRequest` for its own pages.
 - Widgets read a JSON "snapshot" the page pushes (`androidSnap`, `snapLists`, `snapDays`); WorkManager refresh every 30 min loads `?snapshot=1` in a hidden WebView; coming back to the app also pushes a fresh one. **No refresh buttons** (user's choice).
 - **List widget** (`ListWidget.kt`, `ListWidgetService.kt`): chosen list; header with mic (→ Claude) and a filled green **+** at top right; rows styled like calendar blocks with a ring. Taps open the app in **Board** on that list. Tapping a row's **ring completes the task** without opening the app: all row taps go through `WidgetAction` (invisible trampoline; a widget list has one tap template); the ring drops the task from the stored picture (`Store.dropTask`) and `CompleteWorker` opens the page invisibly with `?snapshot=1&complete=ID`, which completes it like the app and pushes a new picture.
-- **Calendar widget** (`CalWidget.kt`, `GridRenderer.kt` bitmap for day views): views 1·3·5·W·M; month view has **‹ ›** (one month back to six ahead; tapping the month name returns to now; `Store.calMonth`). Taps open the app in **Calendar** view. Background 45 % in system (Material You) colours.
+- **Calendar widget** (`CalWidget.kt`, `GridRenderer.kt` bitmap for day views): views 1·3·5·W·M; month view has **‹ ›** (one month back to six ahead; tapping the month name returns to now; `Store.calMonth`). Month is drawn as one picture (`MonthRenderer`) under a static 6×7 tap grid (`mr*`/`mt*`): built from rows of small views added at run time it showed "can't load widget" on the phone, though it passed every local test. Taps open the app in **Calendar** view. Background 45 % in system (Material You) colours.
 - **RemoteViews only accept a few view types** (LinearLayout, FrameLayout, RelativeLayout, TextView, ImageView, ListView, …). A plain `<View>` broke the widget once ("can't load widget"); use a TextView as a spacer.
 - Build: compileSdk 35, targetSdk 34, minSdk 26, AGP 8.7.3, Kotlin 2.0.21, Gradle 8.11.1. Workflow `.github/workflows/android.yml` signs with the secrets and publishes the release. Check with `gh run list -R gasrnd/pool_and_plan` and the releases API.
 
@@ -81,8 +81,10 @@ The old in-app dictation code (`openDictated`, `dictateSave` via Todoist quick a
 - Browser tests: `test/e2e/*.js` with Playwright 1.49.1 and system Chrome (`CHROME=/usr/bin/google-chrome`; Playwright's own browser download may be blocked). `npm i playwright@1.49.1`, then `node test/e2e/ctx_test.js` etc. They load the built `index.html` against `test/e2e/fakeTD.js`, a small stateful fake of the Todoist API v1 (sync commands incl. item_reorder, completed endpoints, a rough `/tasks/quick`). Uploads and multiple accounts are faked inside the tests that need them (`paste_test.js`, `inbox2_test.js`). Every test prints `errors []` when the page threw nothing.
 - Can't be tested here: the real Todoist API, the real phone (widgets, Claude app link, clipboard on GrapheneOS). Say so in replies.
 
+- Widget tests: `android/app/src/test/.../CalWidgetTest.kt` (Robolectric) builds the calendar widget in every view, sends it through a parcel and applies it; workflow `widget-test.yml` runs them on each push to `main` that touches `android/`.
+
 ## Open threads
 
 - Upcoming: the user may later want overdue repeating tasks to hint their next date ("siguiente: lun 28") or a "Skip to next" action. Not requested yet.
 - Calendar view: interpreted as phone-only. If the user meant the desktop too, show `#tab-cal` there.
-- Waiting for real-device feedback on: calendar widget month arrows (1.0.23), mic → Claude flow, Paste image on the phone.
+- Waiting for real-device feedback on: calendar widget month view, redrawn as a picture (1.0.25), mic → Claude flow, Paste image on the phone.
