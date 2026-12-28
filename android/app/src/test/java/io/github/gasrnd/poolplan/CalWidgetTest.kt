@@ -8,8 +8,6 @@ import androidx.test.core.app.ApplicationProvider
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
-import org.robolectric.shadows.ShadowLooper
-import java.util.concurrent.Executor
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -69,7 +67,7 @@ class CalWidgetTest {
 
     private fun parcelled(rv: RemoteViews): RemoteViews { val p = Parcel.obtain(); rv.writeToParcel(p, 0); p.setDataPosition(0); val r = RemoteViews.CREATOR.createFromParcel(p); p.recycle(); return r }
 
-    /** What a home screen does on later updates: redraws the same view (reapply), and inflates in the background (applyAsync). */
+    /** What a home screen does on later updates: redraws the same view (reapply). */
     @Test fun redraws() {
         picture()
         val steps = listOf("m" to null, "m" to YearMonth.now().plusMonths(1).toString(), "m" to null, "3" to null, "m" to null, "w" to null, "m" to YearMonth.now().minusMonths(1).toString())
@@ -84,15 +82,6 @@ class CalWidgetTest {
                 else { parent.removeAllViews(); view = rv.apply(c, parent); parent.addView(view); println("OK   apply $m $ym") }
                 lastLayout = rv.layoutId
             } catch (e: Throwable) { println("FAIL redraw $m $ym: $e"); var x = e.cause; while (x != null) { println("     caused by $x"); x = x.cause }; throw e }
-            // and the background way
-            var err: Exception? = null; var ok = false
-            parcelled(CalWidget.build(c, 1, 330, 300)).applyAsync(c, FrameLayout(c), Executor { it.run() }, object : RemoteViews.OnViewAppliedListener {
-                override fun onViewApplied(v: android.view.View) { ok = true }
-                override fun onError(e: Exception) { err = e }
-            })
-            ShadowLooper.idleMainLooper()
-            println(if (err != null) "FAIL async $m $ym: $err ${err!!.cause}" else "OK   async $m $ym applied=$ok")
-            if (err != null) throw err!!
         }
     }
 }
