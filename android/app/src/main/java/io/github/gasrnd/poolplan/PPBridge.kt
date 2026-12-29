@@ -56,4 +56,8 @@ class PPBridge(private val ctx: Context, private val onDone: (() -> Unit)? = nul
     fun showKeyboard() {
         onKeyboard?.invoke()
     }
+
+    /** "Check widgets" in the app menu: what breaks the calendar widget, with the phone's own data. */
+    @JavascriptInterface
+    fun widgetCheck(): String = try { WidgetCheck.run(ctx) } catch (e: Throwable) { "Check failed: $e" }
 }

@@ -459,7 +459,7 @@ dialog::backdrop{background:rgba(10,14,20,.45)}
 </style>
 
 <header class="top">
-  <details class="menu brandmenu" id="app-menu"><summary class="brand" id="app-menu-btn" aria-label="Pool &amp; Plan menu">Pool <span>&amp;</span> Plan <i aria-hidden="true">▾</i></summary><div class="pop"><button type="button" data-act="view" data-v="zones" id="m-routine">Routine</button><button type="button" data-act="tdAccounts" id="m-accounts">Accounts</button><button type="button" data-act="openCompleted" id="m-done">Completed</button><button type="button" data-act="openImport" id="m-import">Import calendar</button><button type="button" data-act="pomoOpen" id="m-pomo">Pomodoros</button><button type="button" data-act="openNotify" id="m-notify">Notifications</button><div class="ver" id="m-ver"></div></div></details>
+  <details class="menu brandmenu" id="app-menu"><summary class="brand" id="app-menu-btn" aria-label="Pool &amp; Plan menu">Pool <span>&amp;</span> Plan <i aria-hidden="true">▾</i></summary><div class="pop"><button type="button" data-act="view" data-v="zones" id="m-routine">Routine</button><button type="button" data-act="tdAccounts" id="m-accounts">Accounts</button><button type="button" data-act="openCompleted" id="m-done">Completed</button><button type="button" data-act="openImport" id="m-import">Import calendar</button><button type="button" data-act="pomoOpen" id="m-pomo">Pomodoros</button><button type="button" data-act="openNotify" id="m-notify">Notifications</button><button type="button" data-act="widgetCheck" id="m-wcheck" hidden>Check widgets</button><div class="ver" id="m-ver"></div></div></details>
   <div class="tabs">
     <button class="tab" data-act="view" data-v="board" id="tab-board">Board</button>
     <button class="tab" data-act="view" data-v="plan" id="tab-plan">Plan</button>
@@ -1610,7 +1610,8 @@ function renderTop(){
   const cv=calView();
   $('#main').className=st.view+(cv?' calonly':'');document.body.dataset.view=cv?'cal':st.view;
   ['plan','board'].forEach(v=>$('#tab-'+v).setAttribute('aria-selected',st.view===v&&!cv));
-  $('#m-routine').setAttribute('aria-current',st.view==='zones'?'page':'false');   // Routine lives in the app menu
+  $('#m-routine').setAttribute('aria-current',st.view==='zones'?'page':'false');
+  {const wc=$('#m-wcheck');if(wc)wc.hidden=!ANDROID}   // Routine lives in the app menu
   $('#tab-cal').setAttribute('aria-selected',cv);
   ['day','3','5','week','month'].forEach(v=>$('#span-'+v).setAttribute('aria-selected',st.span===v));
 }
@@ -3425,6 +3426,11 @@ const ACT={
   today:()=>{st.anchor=new Date();render();if(st.span!=='month')$('#cal').scrollTop=Math.max(0,(new Date().getHours()-8)*H)},
   dictate:()=>startDictation(st.proj),
   saveAnother:()=>saveAnother(),
+  // Android app only: builds the calendar widget with this phone's data and shows what breaks (the home screen only says "can't load widget")
+  widgetCheck:()=>{if(!ANDROID||typeof window.PPAndroid.widgetCheck!=='function'){toast('Update the Android app to check the widgets.');return}
+    toast('Checking the widgets\u2026');setTimeout(()=>{let r='';try{r=window.PPAndroid.widgetCheck()}catch(e){r='Check failed: '+e}
+      openDlg('Widget check','<pre id="wcheck-out" style="white-space:pre-wrap;font-size:11px;max-height:60vh;overflow:auto;user-select:text">'+esc(r)+'</pre><button type="button" class="mini" data-act="wcheckCopy">Copy</button>',null)},50)},
+  wcheckCopy:()=>{const t=($('#wcheck-out')||{}).textContent||'';(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copied.'),()=>toast('Select the text and copy it.'))},
   newTask:()=>openTask(null,st.proj==='@today'?{day:tdy()}:null),
   rules:()=>openRules(),
   editList:(b,id)=>{const pid=id||curPid();if(pid)openProject(pid);else toast('Pick one of your own sections in the menu first.')},
